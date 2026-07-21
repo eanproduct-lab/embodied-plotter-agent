@@ -23,6 +23,37 @@ sudo deployment/orangepi/configure_services.sh \
 
 Add `OPENAI_API_KEY` manually to `/etc/embodied-plotter-agent.env` with mode 0600. Keep `OPENAI_MODEL=gpt-5.6-sol` (or another available GPT-5.6 model). `PHYSICAL_EXECUTION_ENABLED=false` remains the default.
 
+The agent binds to `127.0.0.1:8000` by default. For remote browser access,
+keep that loopback binding and expose it only inside a private tailnet with
+Tailscale Serve. Do not open port 8000 on the public network.
+
+## Private browser access with Tailscale
+
+Install Tailscale from its official repository for the detected OS release,
+join the Orange Pi to the operator's tailnet, and keep DNS/route acceptance
+disabled unless those features are independently required:
+
+```sh
+sudo tailscale up \
+  --hostname=embodied-plotter-orangepi \
+  --accept-dns=false \
+  --accept-routes=false
+
+sudo tailscale serve --bg --yes http://127.0.0.1:8000
+tailscale serve status
+```
+
+Tailscale Serve might require one-time enablement by a tailnet administrator.
+Install Tailscale on the Windows or Linux operator device, sign in to the same
+tailnet, and open the HTTPS URL printed by `tailscale serve status`. Do not use
+Tailscale Funnel for this application.
+
+To remove only the proxy configuration:
+
+```sh
+sudo tailscale serve reset
+```
+
 ## Camera
 
 The current discovered USB device is not a usable V4L2 source, so the apply command must fail until the driver/device problem is fixed. After `/dev/v4l/by-id/...` exists:
@@ -73,4 +104,3 @@ sudo deployment/orangepi/rollback.sh \
   --manifest /var/backups/embodied-plotter-agent/orangepi-YYYYMMDDTHHMMSSZ/manifest.env \
   --apply
 ```
-

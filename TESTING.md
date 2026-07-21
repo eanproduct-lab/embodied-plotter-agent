@@ -21,6 +21,8 @@ find deployment -name '*.sh' -print0 | xargs -0 -n1 sh -n
 - Safety: canvas/machine bounds, path/segment/feed/acceleration/macro limits.
 - G-code: safe generated order, draw profile before movement, pen sequencing, whitelist, bounds, feed, macro arguments, final pen state, unknown command rejection.
 - Moonraker: status, list, upload, start, pause, resume, cancel, and emergency-stop routes against an `httpx.MockTransport` server.
+- Execution isolation: `physical=false` always selects the simulated Moonraker,
+  including when a real Moonraker client is configured.
 - Execution: approval gate, simulated upload/playback, camera frames, final report, physical default lock.
 - Vision: synthetic ArUco detection, homography/rectification, planned mask, coverage/deviation/missing/out-of-bounds estimates.
 - Supervisor: do-not-start, pause, and cancel fail-closed cases.

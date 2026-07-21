@@ -10,7 +10,10 @@ cd embodied-plotter-agent
 ./run_demo.sh
 ```
 
-Open port 8000 locally. Use `.\run_demo.cmd` on Windows. `PHYSICAL_EXECUTION_ENABLED=false` is forced by both launchers.
+Open `http://127.0.0.1:8000` locally. Use `.\run_demo.cmd` on Windows.
+`PHYSICAL_EXECUTION_ENABLED=false` is forced by both launchers. The Orange Pi
+systemd deployment also binds to loopback by default; use private Tailscale
+Serve access instead of opening port 8000 publicly.
 
 ## Orange Pi application
 

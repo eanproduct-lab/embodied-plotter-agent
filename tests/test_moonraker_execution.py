@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from app.agent.cached import MECHANICAL_FLOWER_PROMPT
 from app.execution import ExecutionSupervisor
 from app.moonraker import MoonrakerClient, SimulatedMoonraker
+from app.reports import RunStore
+from app.service import PlotterService
 from app.vision.pipeline import VisionMetrics
 
 
@@ -72,6 +74,23 @@ async def test_physical_execution_is_locked_by_default(service) -> None:
     service.approve(job.id, f"APPROVE {job.id}")
     with pytest.raises(PermissionError, match="PHYSICAL_EXECUTION_ENABLED"):
         await service.execute(job.id, f"EXECUTE {job.id}", physical=True)
+
+
+@pytest.mark.asyncio
+async def test_simulation_never_uses_configured_real_moonraker(config: dict, tmp_path) -> None:
+    config["moonraker"]["simulated"] = False
+    service = PlotterService(config=config, store=RunStore(tmp_path))
+    assert isinstance(service.moonraker, MoonrakerClient)
+    assert isinstance(service.simulation_moonraker, SimulatedMoonraker)
+
+    job = service.create_job(MECHANICAL_FLOWER_PROMPT, force_cached=True)
+    service.approve(job.id, f"APPROVE {job.id}")
+    finished = await service.execute(job.id, f"EXECUTE {job.id}", physical=False)
+
+    assert finished.status == "completed"
+    assert finished.gcode is not None
+    assert finished.gcode.filename in service.simulation_moonraker.files
+    await service.close()
 
 
 def test_supervisor_fails_closed_on_camera_or_moonraker_loss(config: dict) -> None:

@@ -88,8 +88,10 @@ class PlotterService:
         self.jobs: dict[str, JobRecord] = {}
         if bool(self.config["moonraker"].get("simulated", True)):
             self.moonraker: MoonrakerClient | SimulatedMoonraker = SimulatedMoonraker()
+            self.simulation_moonraker = self.moonraker
         else:
             self.moonraker = MoonrakerClient.from_config(self.config["moonraker"])
+            self.simulation_moonraker = SimulatedMoonraker()
         self.monitor_tasks: set[asyncio.Task[Any]] = set()
 
     @property
@@ -183,12 +185,14 @@ class PlotterService:
         if not job.gcode or not job.gcode_validation:
             raise ValueError("validated G-code is unavailable")
 
+        execution_moonraker = self.moonraker if physical else self.simulation_moonraker
+
         server_status: dict[str, Any] = {}
         printer_status: dict[str, Any] = {}
         connected = True
         try:
-            server_status = await self.moonraker.server_status()
-            printer_status = await self.moonraker.printer_status()
+            server_status = await execution_moonraker.server_status()
+            printer_status = await execution_moonraker.printer_status()
         except MoonrakerError:
             connected = False
         klippy_ready = server_status.get("klippy_state") == "ready" and printer_status.get("state") == "ready"
@@ -219,27 +223,27 @@ class PlotterService:
         job.mode = "physical" if physical else "simulation"
         job.status = "running"
         job.started_at = datetime.now(timezone.utc).isoformat()
-        await self.moonraker.upload_content(job.gcode.filename, job.gcode.content)
-        await self.moonraker.print_start(job.gcode.filename)
+        await execution_moonraker.upload_content(job.gcode.filename, job.gcode.content)
+        await execution_moonraker.print_start(job.gcode.filename)
         if physical:
             task = asyncio.create_task(self._monitor_physical(job))
             self.monitor_tasks.add(task)
             task.add_done_callback(self.monitor_tasks.discard)
         else:
-            assert isinstance(self.moonraker, SimulatedMoonraker)
-            async for event in self.moonraker.play(7):
+            assert isinstance(execution_moonraker, SimulatedMoonraker)
+            async for event in execution_moonraker.play(7):
                 result = self.analyze_synthetic(job.id, float(event["progress"]))
                 decision = self.supervisor.evaluate(result.metrics, True, camera_required=True)
                 job.decisions.append(decision)
                 if decision.action == "pause":
-                    await self.moonraker.pause()
+                    await execution_moonraker.pause()
                     job.status = "paused"
                     break
                 if decision.action == "cancel":
-                    await self.moonraker.cancel()
+                    await execution_moonraker.cancel()
                     job.status = "cancelled"
                     break
-            if self.moonraker.print_state == "complete":
+            if execution_moonraker.print_state == "complete":
                 self.analyze_synthetic(job.id, 1.0)
                 job.status = "completed"
             self._finalize(job)
@@ -248,21 +252,21 @@ class PlotterService:
 
     async def pause(self, job_id: str) -> JobRecord:
         job = self.get_job(job_id)
-        await self.moonraker.pause()
+        await self._execution_client(job).pause()
         job.status = "paused"
         self._persist_state(job)
         return job
 
     async def resume(self, job_id: str) -> JobRecord:
         job = self.get_job(job_id)
-        await self.moonraker.resume()
+        await self._execution_client(job).resume()
         job.status = "running"
         self._persist_state(job)
         return job
 
     async def cancel(self, job_id: str) -> JobRecord:
         job = self.get_job(job_id)
-        await self.moonraker.cancel()
+        await self._execution_client(job).cancel()
         job.status = "cancelled"
         self._finalize(job)
         self._persist_state(job)
@@ -280,6 +284,9 @@ class PlotterService:
         self.store.save_bytes(job.id, "overlay.jpg", job.overlay_jpeg)
         self.store.save_json(job.id, "vision.json", result.metrics.model_dump(mode="json"))
         return result
+
+    def _execution_client(self, job: JobRecord) -> MoonrakerClient | SimulatedMoonraker:
+        return self.moonraker if job.mode == "physical" else self.simulation_moonraker
 
     def _open_live_source(self) -> OpenCVFrameSource:
         camera = self.config["camera"]
@@ -368,3 +375,5 @@ class PlotterService:
         for task in list(self.monitor_tasks):
             task.cancel()
         await self.moonraker.close()
+        if self.simulation_moonraker is not self.moonraker:
+            await self.simulation_moonraker.close()

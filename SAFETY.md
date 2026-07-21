@@ -35,6 +35,10 @@ Planning creates `APPROVE <job-id>`; the human must review and submit it. Execut
 
 Failure of any gate returns no-start. During execution, camera/Moonraker loss and excessive deviation request pause; estimated out-of-bounds requests cancel. Pause/cancel outcomes and reasons are recorded.
 
+Simulation uses a dedicated `SimulatedMoonraker` even when a real Moonraker is
+configured for physical mode. A request with `physical=false` cannot upload a
+file to, start, pause, resume, or cancel the real printer.
+
 ## Commissioning checklist
 
 Do not enable physical mode until an operator verifies MCU serial ownership, emergency stop, homing, machine limits, parks, pen heights, macro behavior, canvas offset, ArUco perspective, camera-loss behavior, Moonraker-loss behavior, and a pen-up-only conservative test. The current release has not performed these physical checks.

@@ -73,7 +73,15 @@ rsync -a \
   --exclude '.git/' --exclude '.venv/' --exclude '.env' --exclude 'data/runs/' --exclude 'work/' \
   "$SOURCE/" "$PREFIX/"
 chown -R "$SERVICE_USER":"$(id -gn "$SERVICE_USER")" "$PREFIX"
-su -s /bin/sh "$SERVICE_USER" -c "'$python_bin' -m venv '$PREFIX/.venv'"
+if ! su -s /bin/sh "$SERVICE_USER" -c "'$python_bin' -m venv '$PREFIX/.venv'"; then
+  if "$python_bin" -c 'import virtualenv' >/dev/null 2>&1; then
+    echo "stdlib venv is unavailable; using the detected virtualenv package"
+    su -s /bin/sh "$SERVICE_USER" -c "'$python_bin' -m virtualenv --clear '$PREFIX/.venv'"
+  else
+    echo "Unable to create a virtual environment. Install python3-venv or virtualenv, then retry." >&2
+    exit 1
+  fi
+fi
 su -s /bin/sh "$SERVICE_USER" -c "'$PREFIX/.venv/bin/python' -m pip install --upgrade pip"
 su -s /bin/sh "$SERVICE_USER" -c "'$PREFIX/.venv/bin/python' -m pip install '$PREFIX'"
 
@@ -87,4 +95,3 @@ SOURCE=$SOURCE
 EOF
 echo "Installed application without changing Klipper or Moonraker. Backup: $BACKUP"
 echo "Next: sudo deployment/orangepi/configure_services.sh --prefix $PREFIX --user $SERVICE_USER --backup $BACKUP --apply"
-
