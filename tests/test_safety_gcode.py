@@ -5,6 +5,7 @@ from copy import deepcopy
 from app.agent.cached import cached_spec
 from app.drawing_schema.models import DrawingSpec
 from app.gcode import GCodeGenerator, validate_gcode
+from app.gcode.transform import canvas_bounds_to_machine, canvas_to_machine
 from app.geometry import GeometryEngine
 from app.path_planner import optimize_paths
 from app.safety import SafetyValidator
@@ -86,3 +87,25 @@ def test_tool_clearance_assumptions_are_enforced(config: dict, flower_spec) -> N
     report = SafetyValidator(altered, config["safety"]).validate(flower_spec, geometry, optimized)
     assert not report.valid
     assert any(issue.code == "TOOL_CLEARANCE" for issue in report.issues)
+
+
+def test_calibrated_swapped_inverted_canvas_transform_is_deterministic(config: dict, flower_spec) -> None:
+    altered = deepcopy(config["plotter"])
+    altered["machine"].update(
+        {
+            "canvas_offset_x_mm": 221.0,
+            "canvas_offset_y_mm": 260.0,
+            "canvas_axis_map": ["y", "x"],
+            "canvas_axis_sign": [-1.0, -1.0],
+        }
+    )
+    assert canvas_to_machine((0.0, 0.0), altered["machine"]) == (221.0, 260.0)
+    assert canvas_to_machine((180.0, 180.0), altered["machine"]) == (41.0, 80.0)
+    assert canvas_bounds_to_machine((20.0, 30.0, 160.0, 150.0), altered["machine"]) == (71.0, 100.0, 191.0, 240.0)
+
+    geometry, optimized = build(flower_spec, config)
+    validation = SafetyValidator(altered, config["safety"]).validate(flower_spec, geometry, optimized)
+    program = GCodeGenerator(altered, config["safety"]).generate(flower_spec, optimized, "transformed")
+    gcode_validation = validate_gcode(program.content, altered, config["safety"])
+    assert validation.valid, validation.issues
+    assert gcode_validation.valid, gcode_validation.issues

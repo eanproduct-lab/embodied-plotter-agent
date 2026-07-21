@@ -4,6 +4,7 @@ import hashlib
 from dataclasses import dataclass
 
 from app.drawing_schema.models import DrawingSpec
+from app.gcode.transform import canvas_to_machine
 from app.path_planner.optimize import OptimizedPaths
 
 
@@ -22,8 +23,7 @@ class GCodeGenerator:
 
     def generate(self, spec: DrawingSpec, optimized: OptimizedPaths, job_id: str) -> GCodeProgram:
         tool = self.plotter["tool"]
-        offset_x = float(self.plotter["machine"]["canvas_offset_x_mm"])
-        offset_y = float(self.plotter["machine"]["canvas_offset_y_mm"])
+        machine = self.plotter["machine"]
         draw_feed = min(
             float(spec.style.preferred_feed_mm_min),
             float(self.plotter["motion"]["draw_feed_mm_min"]),
@@ -46,16 +46,17 @@ class GCodeGenerator:
             f"G0 X{float(start[0]):.3f} Y{float(start[1]):.3f} F{travel_feed:.1f}",
         ]
         for path in optimized.paths:
-            first = path.points[0]
+            first = canvas_to_machine(path.points[0], machine)
             lines.extend(
                 [
                     tool["pen_up_command"],
-                    f"G0 X{first[0] + offset_x:.3f} Y{first[1] + offset_y:.3f} F{travel_feed:.1f}",
+                    f"G0 X{first[0]:.3f} Y{first[1]:.3f} F{travel_feed:.1f}",
                     tool["pen_down_command"],
                 ]
             )
             for x, y in path.points[1:]:
-                lines.append(f"G1 X{x + offset_x:.3f} Y{y + offset_y:.3f} F{draw_feed:.1f}")
+                machine_x, machine_y = canvas_to_machine((x, y), machine)
+                lines.append(f"G1 X{machine_x:.3f} Y{machine_y:.3f} F{draw_feed:.1f}")
         lines.extend(
             [
                 tool["pen_up_command"],

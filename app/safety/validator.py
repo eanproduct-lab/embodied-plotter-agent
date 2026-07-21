@@ -3,6 +3,7 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict
 
 from app.drawing_schema.models import DrawingSpec, Point
+from app.gcode.transform import canvas_bounds_to_machine
 from app.geometry.engine import GeometryResult
 from app.path_planner.optimize import OptimizedPaths
 
@@ -84,17 +85,20 @@ class SafetyValidator:
         if duration > float(self.policy["max_duration_s"]):
             reject("DURATION_LIMIT", f"estimated duration {duration:.1f} s exceeds limit {self.policy['max_duration_s']} s")
 
-        offset_x = float(self.plotter["machine"]["canvas_offset_x_mm"])
-        offset_y = float(self.plotter["machine"]["canvas_offset_y_mm"])
+        machine = self.plotter["machine"]
         machine_bounds = (
-            float(self.plotter["machine"]["x_min_mm"]),
-            float(self.plotter["machine"]["y_min_mm"]),
-            float(self.plotter["machine"]["x_max_mm"]),
-            float(self.plotter["machine"]["y_max_mm"]),
+            float(machine["x_min_mm"]),
+            float(machine["y_min_mm"]),
+            float(machine["x_max_mm"]),
+            float(machine["y_max_mm"]),
         )
-        translated = (min_x + offset_x, min_y + offset_y, max_x + offset_x, max_y + offset_y)
-        if not _bounds_inside(translated, machine_bounds):
-            reject("MACHINE_BOUNDS", f"translated drawing bounds {translated!r} exceed machine bounds {machine_bounds!r}")
+        try:
+            transformed = canvas_bounds_to_machine(geometry.bounds, machine)
+        except ValueError as exc:
+            reject("CANVAS_TRANSFORM", str(exc))
+            transformed = machine_bounds
+        if not _bounds_inside(transformed, machine_bounds):
+            reject("MACHINE_BOUNDS", f"transformed drawing bounds {transformed!r} exceed machine bounds {machine_bounds!r}")
         for label, point in (
             ("start", tuple(self.plotter["park"]["start_xy_mm"])),
             ("end", tuple(self.plotter["park"]["end_xy_mm"])),
