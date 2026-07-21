@@ -12,7 +12,7 @@ The model never controls motors or emits arbitrary G-code. The Orange Pi runs th
 
 Built with Codex and GPT-5.6 for OpenAI Build Week 2026.
 
-Repository: [INSERT REPOSITORY URL]
+Repository: https://github.com/eanproduct-lab/embodied-plotter-agent
 
 #OpenAIBuildWeek #Codex #GPT56 #Klipper #OpenCV #Plotter
 
@@ -23,4 +23,3 @@ Set to **Public**, not Unlisted. Verify the final URL in a signed-out private wi
 ## Thumbnail text
 
 PROMPT -> PHYSICAL ART
-
