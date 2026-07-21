@@ -1,0 +1,7 @@
+base_url: http://127.0.0.1:7125
+websocket_url: ws://127.0.0.1:7125/websocket
+timeout_s: 5.0
+api_key_env: MOONRAKER_API_KEY
+gcode_root: gcodes
+simulated: true
+

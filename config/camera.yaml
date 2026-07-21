@@ -1,0 +1,13 @@
+source: synthetic
+device: /dev/video0
+stream_url: http://127.0.0.1:8080/?action=stream
+analysis_fps: 5.0
+analysis_width_px: 512
+analysis_height_px: 512
+pixels_per_mm: 2.0
+aruco_dictionary: DICT_4X4_50
+corner_marker_ids: [0, 1, 2, 3]
+marker_size_px: 44
+difference_threshold: 28
+coverage_tolerance_mm: 2.0
+
