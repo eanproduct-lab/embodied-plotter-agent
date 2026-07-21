@@ -7,6 +7,8 @@ machine:
   x_max_mm: 500.0
   y_min_mm: 0.0
   y_max_mm: 480.0
+  z_min_mm: -1.0
+  z_max_mm: 20.0
   canvas_offset_x_mm: 0.0
   canvas_offset_y_mm: 0.0
   canvas_transform_calibrated: false
@@ -20,6 +22,10 @@ tool:
   pen_down_command: M3
   pen_up_command: M5
   safe_up_command: M4
+  pen_down_z_mm: 11.0
+  pen_up_z_mm: 13.0
+  safe_up_z_mm: 18.0
+  minimum_travel_clearance_mm: 2.0
   draw_mode_command: DRAW_MODE_ON
   approved_macros: [M3, M4, M5, DRAW_MODE_ON]
 park:

@@ -1,5 +1,7 @@
 # Implementation Plan
 
+Implementation status: submission-blocking demo work is complete and automated tests pass. Physical deployment remains optional and hardware-gated as described below.
+
 ## Submission-blocking work
 
 1. Define a strict Pydantic drawing schema with a closed primitive vocabulary and no raw code fields.

@@ -1,0 +1,75 @@
+# Embodied Plotter Agent
+
+Natural-language intent becomes a strict `DrawingSpec`, deterministic vector geometry, independently validated Klipper G-code, a simulated or explicitly approved execution, local OpenCV observations, and a final planned-versus-observed report.
+
+The model never emits raw G-code or controls the MCU. Simulation is the default. Physical execution requires all deterministic gates, `PHYSICAL_EXECUTION_ENABLED=true`, an exact per-job approval phrase, an exact execution phrase, ready Moonraker/Klipper, a non-synthetic camera, and a calibrated canvas transform.
+
+## Judge demo
+
+Linux/macOS/Orange Pi:
+
+```sh
+./run_demo.sh
+```
+
+Windows PowerShell:
+
+```powershell
+.\run_demo.ps1
+```
+
+Open `http://127.0.0.1:8000`. The first run creates `.venv` and installs the project. With no `OPENAI_API_KEY`, the planner and report interpretation use conspicuously labeled cached GPT-5.6 fixtures; geometry, validation, G-code, Moonraker simulation, frames, OpenCV, and reporting remain real local execution.
+
+Fast noninteractive proof:
+
+```sh
+./run_demo.sh --self-test
+```
+
+Expected result: JSON with `"status": "pass"`, safety-valid G-code, detected synthetic canvas, coverage/deviation estimates, and a report directory.
+
+## Live GPT-5.6 mode
+
+```sh
+export OPENAI_API_KEY='set-outside-the-repository'
+export OPENAI_MODEL='gpt-5.6-sol'
+./run_demo.sh
+```
+
+The OpenAI Responses API parses directly into Pydantic models with `store=False`. Every run stores the requested model, exact returned model, response ID, purpose, and timestamp. A rejected specification can be repaired through `POST /api/jobs/{job_id}/repair`; the repaired result must pass the same deterministic validators. Final interpretation receives only aggregated plan and vision metrics, never the raw stream.
+
+## Demonstration prompts
+
+1. `Draw a radial mechanical flower made from twelve repeated curved blades, a central spiral, and a rectangular signature area, fitting inside a 180 by 180 millimeter canvas.`
+2. `Draw three concentric orbital rings around a six-sided hub, with four short alignment ticks, inside a 180 by 180 millimeter canvas.`
+3. `Draw a calibration field of seven parallel sine waves with alternating phase, framed by a rectangle, inside a 180 by 180 millimeter canvas.`
+
+## Test suite
+
+```sh
+python -m pytest -q
+python -m app.demo --self-test
+```
+
+The suite covers every primitive, strict schema parsing, deterministic paths, canvas/length/segment/feed/acceleration limits, pen sequencing, draw-profile enforcement, G-code whitelist, mocked Moonraker, simulated execution, ArUco detection, perspective correction, planned/observed comparison, supervisor fail-closed behavior, structured GPT parsing, API flow, and deployment artifacts.
+
+## Physical status
+
+Read-only discovery found the Orange Pi Klipper/Moonraker stack, but the SKR Pico serial device and a usable V4L2 camera node were absent. No MCU was flashed, no host was modified, and no physical motion was attempted. See [SYSTEM_INVENTORY.md](SYSTEM_INVENTORY.md), [ORANGEPI_SETUP.md](ORANGEPI_SETUP.md), and [ATOL_MIGRATION.md](ATOL_MIGRATION.md). Do not enable physical execution until the hardware commissioning gates in [SAFETY.md](SAFETY.md) pass.
+
+## Documentation map
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): trust boundaries and data flow.
+- [DEMO_SCRIPT.md](DEMO_SCRIPT.md): sub-three-minute judge walkthrough.
+- [SAFETY.md](SAFETY.md): deterministic controls and physical gates.
+- [CAMERA_PIPELINE.md](CAMERA_PIPELINE.md): local vision pipeline and limitations.
+- [DEPLOYMENT.md](DEPLOYMENT.md): deployment index and exact commands.
+- [TESTING.md](TESTING.md): verified test matrix.
+- [PROVENANCE.md](PROVENANCE.md): pre-existing versus Build Week work.
+- [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md): release and hardware status.
+
+## Project layout
+
+`app/agent` owns structured GPT interactions; `drawing_schema`, `geometry`, `path_planner`, `gcode`, and `safety` form the deterministic planning boundary; `moonraker`, `execution`, `vision`, and `reports` own execution and observations; `app/static` is the dependency-light browser interface; `deployment` contains dry-run-first, backup-backed migration scripts.
+
+License: MIT. No secrets are committed.

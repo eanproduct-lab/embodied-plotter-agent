@@ -104,6 +104,9 @@ function renderJob(job) {
   } else {
     job.validation.issues.forEach((issue) => { const item = document.createElement("li"); item.textContent = `${issue.code}: ${issue.message}`; issues.appendChild(item); });
   }
+  const repairButton = $("#repair-button");
+  repairButton.classList.toggle("hidden", job.status !== "rejected");
+  repairButton.disabled = job.status !== "rejected";
   $("#bounds-result").textContent = job.validation.valid ? "inside limits" : "failed";
   $("#gcode-result").textContent = job.gcode_validation?.valid ? "whitelist pass" : "failed / unavailable";
   $("#pen-result").textContent = job.gcode_validation?.pen_is_up ? "safe final state" : "failed";
@@ -117,6 +120,18 @@ function renderJob(job) {
   $("#replay-button").disabled = false;
   updateVision(job.vision);
   if (job.report) renderReport(job.report);
+}
+
+async function repairPlan() {
+  if (!currentJob || currentJob.status !== "rejected") return;
+  const button = $("#repair-button");
+  setBusy(button, true, "Requesting typed correction…");
+  try {
+    currentJob = await api(`/api/jobs/${currentJob.id}/repair`, { method: "POST", body: "{}" });
+    renderJob(currentJob);
+    setStages(currentJob.validation.valid ? "simulate" : "validate");
+  } catch (error) { showToast(error.message); }
+  finally { setBusy(button, false); }
 }
 
 function updateVision(metrics) {
@@ -220,6 +235,7 @@ async function control(action) {
 document.addEventListener("DOMContentLoaded", () => {
   loadInitialState();
   $("#plan-button").addEventListener("click", createPlan);
+  $("#repair-button").addEventListener("click", repairPlan);
   $("#review-check").addEventListener("change", (event) => { $("#approve-button").disabled = !(event.target.checked && currentJob?.validation.valid && currentJob?.gcode_validation?.valid); });
   $("#approve-button").addEventListener("click", approvePlan);
   $("#execute-button").addEventListener("click", executeSimulation);

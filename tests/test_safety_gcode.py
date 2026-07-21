@@ -77,3 +77,12 @@ def test_acceleration_requires_approved_draw_profile(config: dict, flower_spec) 
     report = SafetyValidator(altered, config["safety"]).validate(flower_spec, geometry, optimized)
     assert not report.valid
     assert any(issue.code == "PEN_MACRO" for issue in report.issues)
+
+
+def test_tool_clearance_assumptions_are_enforced(config: dict, flower_spec) -> None:
+    altered = deepcopy(config["plotter"])
+    altered["tool"]["pen_up_z_mm"] = 11.5
+    geometry, optimized = build(flower_spec, config)
+    report = SafetyValidator(altered, config["safety"]).validate(flower_spec, geometry, optimized)
+    assert not report.valid
+    assert any(issue.code == "TOOL_CLEARANCE" for issue in report.issues)

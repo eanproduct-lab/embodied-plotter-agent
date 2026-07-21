@@ -107,6 +107,16 @@ class SafetyValidator:
         for key in ("pen_down_command", "pen_up_command", "safe_up_command", "draw_mode_command"):
             if tool[key] not in approved:
                 reject("PEN_MACRO", f"{key}={tool[key]!r} is not in approved macros")
+        down_z = float(tool["pen_down_z_mm"])
+        up_z = float(tool["pen_up_z_mm"])
+        safe_z = float(tool["safe_up_z_mm"])
+        clearance = float(tool["minimum_travel_clearance_mm"])
+        z_min = float(self.plotter["machine"]["z_min_mm"])
+        z_max = float(self.plotter["machine"]["z_max_mm"])
+        if not (z_min <= down_z < up_z <= safe_z <= z_max):
+            reject("TOOL_Z_ORDER", "configured pen-down, pen-up, and safe-up assumptions are invalid or outside Z limits")
+        if up_z - down_z < clearance:
+            reject("TOOL_CLEARANCE", f"pen-up clearance {up_z - down_z:.1f} mm is below required {clearance:.1f} mm")
         if len(optimized.paths) * 2 + 2 > int(self.policy["max_pen_transitions"]):
             reject("PEN_TRANSITIONS", "pen transition count exceeds configured limit")
 
