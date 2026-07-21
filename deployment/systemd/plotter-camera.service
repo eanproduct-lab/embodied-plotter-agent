@@ -1,0 +1,20 @@
+[Unit]
+Description=Optional Embodied Plotter Agent camera stream
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+SupplementaryGroups=video
+WorkingDirectory=@PREFIX@
+EnvironmentFile=-/etc/embodied-plotter-agent.env
+ExecStart=@PREFIX@/deployment/orangepi/camera_service.sh
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -42,6 +42,7 @@ class GCodeGenerator:
             f"; drawing_spec_sha256={spec_hash}",
             "G90",
             tool["safe_up_command"],
+            tool["draw_mode_command"],
             f"G0 X{float(start[0]):.3f} Y{float(start[1]):.3f} F{travel_feed:.1f}",
         ]
         for path in optimized.paths:
@@ -67,4 +68,3 @@ class GCodeGenerator:
         content = "\n".join(lines) + "\n"
         digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
         return GCodeProgram(f"embodied_plotter_{job_id}.gcode", content, digest, len(lines))
-

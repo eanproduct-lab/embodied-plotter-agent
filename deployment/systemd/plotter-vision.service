@@ -1,0 +1,23 @@
+[Unit]
+Description=Embodied Plotter Agent local OpenCV health worker
+After=network-online.target plotter-camera.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+SupplementaryGroups=video
+WorkingDirectory=@PREFIX@
+EnvironmentFile=-/etc/embodied-plotter-agent.env
+ExecStart=@PREFIX@/.venv/bin/python -m app.vision.worker
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@PREFIX@/data
+
+[Install]
+WantedBy=multi-user.target

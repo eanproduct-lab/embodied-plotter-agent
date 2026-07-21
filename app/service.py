@@ -161,6 +161,8 @@ class PlotterService:
             raise PermissionError("physical execution cannot use simulated Moonraker")
         if physical and str(self.config["camera"].get("source", "synthetic")) == "synthetic":
             raise PermissionError("physical execution requires a live, prerecorded, or image-sequence camera source")
+        if physical and not bool(self.config["plotter"]["machine"].get("canvas_transform_calibrated", False)):
+            raise PermissionError("physical execution requires a calibrated machine-to-canvas transform")
         if not job.gcode or not job.gcode_validation:
             raise ValueError("validated G-code is unavailable")
 
@@ -336,4 +338,3 @@ class PlotterService:
         for task in list(self.monitor_tasks):
             task.cancel()
         await self.moonraker.close()
-

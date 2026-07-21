@@ -104,7 +104,7 @@ class SafetyValidator:
 
         tool = self.plotter["tool"]
         approved = set(tool["approved_macros"])
-        for key in ("pen_down_command", "pen_up_command", "safe_up_command"):
+        for key in ("pen_down_command", "pen_up_command", "safe_up_command", "draw_mode_command"):
             if tool[key] not in approved:
                 reject("PEN_MACRO", f"{key}={tool[key]!r} is not in approved macros")
         if len(optimized.paths) * 2 + 2 > int(self.policy["max_pen_transitions"]):
@@ -128,4 +128,3 @@ def _point_inside(point: Point, bounds: tuple[float, float, float, float]) -> bo
 
 def _bounds_inside(inner: tuple[float, float, float, float], outer: tuple[float, float, float, float]) -> bool:
     return inner[0] >= outer[0] and inner[1] >= outer[1] and inner[2] <= outer[2] and inner[3] <= outer[3]
-

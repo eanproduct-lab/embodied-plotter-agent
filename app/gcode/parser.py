@@ -31,6 +31,7 @@ def validate_gcode(content: str, plotter: dict, policy: dict) -> GCodeValidation
     allowed = {str(value).upper() for value in policy["allowed_gcodes"]}
     macros = {str(value).upper() for value in plotter["tool"]["approved_macros"]}
     pen_down = str(plotter["tool"]["pen_down_command"]).upper()
+    draw_mode = str(plotter["tool"]["draw_mode_command"]).upper()
     pen_up_commands = {
         str(plotter["tool"]["pen_up_command"]).upper(),
         str(plotter["tool"]["safe_up_command"]).upper(),
@@ -39,6 +40,7 @@ def validate_gcode(content: str, plotter: dict, policy: dict) -> GCodeValidation
     position = [0.0, 0.0]
     absolute = True
     pen_up = False
+    draw_mode_active = False
     command_count = move_count = 0
     length = 0.0
     machine = plotter["machine"]
@@ -74,7 +76,9 @@ def validate_gcode(content: str, plotter: dict, policy: dict) -> GCodeValidation
         if remainder[cursor:].strip():
             issue(line_no, "SYNTAX", "unparsed command argument")
         if command in macros and params:
-            issue(line_no, "MACRO_ARGS", "approved pen macros must not receive generated arguments")
+            issue(line_no, "MACRO_ARGS", "approved generated macros must not receive arguments")
+        if command == draw_mode:
+            draw_mode_active = True
         if command in pen_up_commands:
             pen_up = True
         elif command == pen_down:
@@ -84,6 +88,8 @@ def validate_gcode(content: str, plotter: dict, policy: dict) -> GCodeValidation
         elif command == "G91":
             absolute = False
         elif command in {"G0", "G1"}:
+            if not draw_mode_active:
+                issue(line_no, "DRAW_MODE", "DRAW_MODE_ON must run before any generated movement")
             forbidden = set(params) - {"X", "Y", "F"}
             if forbidden:
                 issue(line_no, "MOVE_PARAM", f"unsupported movement parameters: {sorted(forbidden)}")
@@ -124,4 +130,3 @@ def validate_gcode(content: str, plotter: dict, policy: dict) -> GCodeValidation
         final_position=(round(position[0], 4), round(position[1], 4)),
         pen_is_up=pen_up,
     )
-
