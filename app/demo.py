@@ -7,7 +7,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from app.agent.cached import MECHANICAL_FLOWER_PROMPT
+from app.agent.cached import RESONANCE_RIBBON_PROMPT
 from app.config import load_all_config
 from app.reports import RunStore
 from app.service import PlotterService
@@ -22,7 +22,7 @@ async def run_self_test(output_dir: str | None = None) -> dict:
         output_dir = owned_temp.name
     service = PlotterService(config=config, store=RunStore(Path(output_dir)))
     try:
-        job = service.create_job(MECHANICAL_FLOWER_PROMPT, force_cached=True)
+        job = service.create_job(RESONANCE_RIBBON_PROMPT, force_cached=True)
         assert job.validation.valid, job.validation.model_dump()
         assert job.gcode_validation and job.gcode_validation.valid, job.gcode_validation
         service.approve(job.id, f"APPROVE {job.id}")
@@ -66,4 +66,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

@@ -17,7 +17,7 @@ The OpenAI Build Week demo must be no longer than three minutes, uploaded to You
 - Record at 1920×1080, 30 fps, with the browser at 100% zoom and `/recording` full-screen.
 - Capture system audio only if useful; clear English narration is mandatory.
 - Keep the canvas camera as the dominant panel, the 180-degree-corrected nozzle camera immediately beside it, the planned SVG at upper right, and safety/vision telemetry visible.
-- Use the acoustic Chladni mode (12,5) prompt already loaded in the page.
+- Use the harmonic sound-wave ribbon prompt already loaded in the page.
 - For the final competition take, confirm the badge says `LIVE GPT-5.6`; a `CACHED GPT-5.6 FIXTURE` badge must be described honestly and should be reserved for judge/offline fallback.
 - Before recording, home and calibrate under supervision, start with the pen up, clean the selected 180×180 mm region, focus both cameras, and perform a five-second test capture.
 
@@ -33,7 +33,7 @@ Show the two live cameras and blank plan.
 
 Click **Generate validated plan**.
 
-> GPT-5.6 interprets creative intent and returns only a strict drawing specification. Here it selects an idealized Chladni standing-wave field, mode twelve by five. It cannot return Python, shell commands, or unrestricted G-code. The exact model used is recorded with the run.
+> GPT-5.6 interprets creative intent and returns only a strict drawing specification. Here it selects a restricted resonance-ribbon primitive: twenty-one deterministic flow lines shaped by a harmonic interference field. It cannot return Python, shell commands, or unrestricted G-code. The exact model used is recorded with the run.
 
 ### 0:45–1:05 — deterministic safety boundary
 
@@ -45,7 +45,7 @@ Point to the SVG, path length, segment count, duration, whitelist result, and `S
 
 Enter the exact job-bound approval and execution phrases. Start the approved physical run. Keep the drawing and nozzle views unobstructed.
 
-> The approved file is uploaded through Moonraker. Klipper alone commands the MCU. The large view shows the standing-wave symmetry emerging across the plate; the nozzle view shows each line being placed. Raw video stays on the Orange Pi. OpenCV analyzes a reduced-rate stream and the supervisor can pause or cancel on deterministic safety violations.
+> The approved file is uploaded through Moonraker. Klipper alone commands the MCU. The large view shows the sound-field ribbon building strand by strand; the nozzle view shows each continuous curve being placed. Raw video stays on the Orange Pi. OpenCV analyzes a reduced-rate stream and the supervisor can pause or cancel on deterministic safety violations.
 
 During visually repetitive sections, briefly point to progress, coverage, deviation, missing-segment, camera-confidence, Klipper, and physical-state indicators. Do not claim these estimates are metrology-grade.
 

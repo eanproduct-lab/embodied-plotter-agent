@@ -15,6 +15,7 @@ PLANNER_INSTRUCTIONS = """You translate a drawing request into the supplied stri
 Use only the schema's deterministic primitives. Do not emit Python, shell commands, SVG, scripts, or G-code.
 Keep every point inside the canvas margin. Prefer simple geometry and a conservative feed at or below 1800 mm/min.
 Use radial_repetition or linear_repetition instead of duplicating repeated objects. Do not discuss motor control.
+For elegant audio-flow requests, prefer the restricted resonance_ribbon library; lobes is its flow-line count and turns is its spectral complexity.
 The downstream deterministic validator is authoritative and cannot be bypassed."""
 
 REPAIR_INSTRUCTIONS = """Propose one corrected DrawingSpec from a rejected DrawingSpec and deterministic issues.

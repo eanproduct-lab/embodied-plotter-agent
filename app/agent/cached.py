@@ -13,7 +13,14 @@ CHLADNI_PROMPT = (
     "with crisp symmetric nodal curves and a square plate boundary, fitting inside a 180 by 180 millimeter canvas."
 )
 
+RESONANCE_RIBBON_PROMPT = (
+    "Draw an elegant harmonic sound-wave ribbon made from twenty-one interlaced continuous curves "
+    "that converge toward two quiet endpoints and bloom into a layered interference field at the center, "
+    "fitting inside a 180 by 180 millimeter canvas."
+)
+
 SAMPLE_PROMPTS = [
+    RESONANCE_RIBBON_PROMPT,
     CHLADNI_PROMPT,
     MECHANICAL_FLOWER_PROMPT,
     "Draw three concentric orbital rings around a six-sided hub, with four short alignment ticks, inside a 180 by 180 millimeter canvas.",
@@ -23,6 +30,30 @@ SAMPLE_PROMPTS = [
 
 def cached_spec(prompt: str) -> DrawingSpec:
     lower = prompt.lower()
+    if any(phrase in lower for phrase in ("sound-wave ribbon", "wave ribbon", "spectral ribbon", "harmonic ribbon", "interlaced continuous curves", "audio waveform")):
+        return DrawingSpec.model_validate(
+            {
+                "title": "Harmonic Convergence - spectral ribbon no. 1",
+                "canvas": {"width_mm": 180, "height_mm": 180, "margin_mm": 10},
+                "composition": {"origin": [90, 90], "rotation_deg": 0, "scale": 1},
+                "objects": [
+                    {
+                        "id": "harmonic_field",
+                        "type": "parametric_curve",
+                        "library_id": "resonance_ribbon",
+                        "center": [90, 90],
+                        "scale_x_mm": 76,
+                        "scale_y_mm": 58,
+                        "turns": 5.4,
+                        "lobes": 21,
+                        "rotation_deg": 0,
+                    },
+                    {"id": "left_resonator", "type": "circle", "center": [14, 90], "radius_mm": 1.4},
+                    {"id": "right_resonator", "type": "circle", "center": [166, 90], "radius_mm": 1.4},
+                ],
+                "style": {"detail_level": 0.82, "line_spacing_mm": 2.8, "preferred_feed_mm_min": 1800},
+            }
+        )
     if "chladni" in lower or "standing-wave" in lower or "standing wave" in lower or "acoustic" in lower:
         return DrawingSpec.model_validate(
             {

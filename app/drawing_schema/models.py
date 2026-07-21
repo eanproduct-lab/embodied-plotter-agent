@@ -117,7 +117,7 @@ class SineWave(ObjectBase):
 
 class ParametricCurve(ObjectBase):
     type: Literal["parametric_curve"]
-    library_id: Literal["mechanical_blade", "lissajous", "hypotrochoid", "chladni"]
+    library_id: Literal["mechanical_blade", "lissajous", "hypotrochoid", "chladni", "resonance_ribbon"]
     center: Point
     scale_x_mm: float = Field(gt=0, le=250)
     scale_y_mm: float = Field(gt=0, le=250)
@@ -133,6 +133,11 @@ class ParametricCurve(ObjectBase):
                 raise ValueError("chladni turns must be an integer mode number")
             if second_mode == self.lobes:
                 raise ValueError("chladni mode numbers must differ")
+        if self.library_id == "resonance_ribbon":
+            if self.lobes < 9:
+                raise ValueError("resonance_ribbon requires at least 9 flow lines")
+            if not 2 <= self.turns <= 12:
+                raise ValueError("resonance_ribbon complexity must be between 2 and 12")
         return self
 
 

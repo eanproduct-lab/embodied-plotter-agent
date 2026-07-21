@@ -107,6 +107,8 @@ class GeometryEngine:
             return repeated
         if isinstance(obj, ParametricCurve) and obj.library_id == "chladni":
             return self._chladni_paths(obj)
+        if isinstance(obj, ParametricCurve) and obj.library_id == "resonance_ribbon":
+            return self._resonance_ribbon_paths(obj)
         return [VectorPath(obj.id, self._primitive_points(obj))]
 
     def _primitive_points(self, obj: DrawingObject) -> tuple[Point, ...]:
@@ -228,8 +230,53 @@ class GeometryEngine:
                 y = obj.scale_y_mm * (0.65 * math.sin(t) - 0.35 * math.sin((ratio - 1) * t))
                 raw.append((obj.center[0] + x, obj.center[1] + y))
         else:
-            raise ValueError("chladni contours are emitted as multiple deterministic paths")
+            raise ValueError("multi-path parametric libraries are emitted separately")
         return tuple(rotate(point, obj.center, obj.rotation_deg) for point in raw)
+
+    def _resonance_ribbon_paths(self, obj: ParametricCurve) -> list[VectorPath]:
+        """Emit an original woven sound-field ribbon as parallel flow lines.
+
+        Every line is evaluated from the same bounded analytic field. A smooth
+        edge taper creates quiet endpoints, while line-dependent phase and
+        spacing create a layered interference focus without randomness or
+        model-authored executable geometry.
+        """
+        line_count = obj.lobes
+        steps = max(180, min(1200, self._steps(2.8 * obj.scale_x_mm, 180)))
+        complexity = obj.turns
+        paths: list[VectorPath] = []
+        for line_index in range(line_count):
+            strand = 0.0 if line_count == 1 else -1.0 + 2.0 * line_index / (line_count - 1)
+            points: list[Point] = []
+            for step in range(steps + 1):
+                u = -1.0 + 2.0 * step / steps
+                taper = max(0.0, 1.0 - u * u) ** 1.65
+                center_wave = (
+                    0.155 * math.sin(math.pi * (2.05 * u + 0.10))
+                    + 0.072 * math.sin(math.pi * (5.00 * u - 0.18))
+                )
+                breathing = (
+                    0.34
+                    + 0.22 * math.cos(math.pi * 1.10 * u)
+                    + 0.12 * math.cos(math.pi * (3.00 * u + 0.08))
+                )
+                woven_phase = 0.135 * math.sin(
+                    math.pi * (0.48 * complexity * u + 1.35 * strand)
+                ) * (1.0 - 0.28 * abs(strand))
+                fine_interference = 0.040 * math.sin(
+                    math.pi * (1.08 * complexity * u - 1.85 * strand)
+                ) * (1.0 - strand * strand)
+                endpoint_fan = 0.055 * strand
+                y_normalized = endpoint_fan + taper * (
+                    center_wave + strand * breathing + woven_phase + fine_interference
+                )
+                point = (
+                    obj.center[0] + obj.scale_x_mm * u,
+                    obj.center[1] + obj.scale_y_mm * y_normalized,
+                )
+                points.append(rotate(point, obj.center, obj.rotation_deg))
+            paths.append(VectorPath(f"{obj.id}_{line_index:02d}", tuple(points)))
+        return paths
 
     def _chladni_paths(self, obj: ParametricCurve) -> list[VectorPath]:
         """Contour an idealized square-plate standing-wave nodal field.

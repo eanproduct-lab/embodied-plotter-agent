@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from app.agent.cached import MECHANICAL_FLOWER_PROMPT
+from app.agent.cached import MECHANICAL_FLOWER_PROMPT, RESONANCE_RIBBON_PROMPT
 from app.api.main import create_app
 
 
@@ -35,6 +35,19 @@ def test_api_rejects_extra_request_fields(service) -> None:
     with TestClient(create_app(service)) as client:
         response = client.post("/api/jobs", json={"prompt": "line", "shell": "whoami"})
         assert response.status_code == 422
+
+
+def test_resonance_ribbon_demo_is_validated_and_plotter_ready(service) -> None:
+    with TestClient(create_app(service)) as client:
+        response = client.post("/api/jobs", json={"prompt": RESONANCE_RIBBON_PROMPT, "force_cached": True})
+        assert response.status_code == 200
+        job = response.json()
+        assert job["spec"]["objects"][0]["library_id"] == "resonance_ribbon"
+        assert job["validation"]["valid"] is True
+        assert job["gcode_validation"]["valid"] is True
+        assert 3000 < job["validation"]["path_length_mm"] < 5000
+        assert 120 < job["validation"]["estimated_duration_s"] < 180
+        assert job["gcode"]["line_count"] < 2500
 
 
 def test_recording_dashboard_and_camera_allowlist(service) -> None:

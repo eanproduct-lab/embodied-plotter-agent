@@ -40,7 +40,7 @@ The OpenAI Responses API parses directly into Pydantic models with `store=False`
 
 ## Demonstration prompts
 
-1. `Draw an idealized Chladni acoustic standing-wave field in mode 12 by 5, with crisp symmetric nodal curves and a square plate boundary, fitting inside a 180 by 180 millimeter canvas.`
+1. `Draw an elegant harmonic sound-wave ribbon made from twenty-one interlaced continuous curves that converge toward two quiet endpoints and bloom into a layered interference field at the center, fitting inside a 180 by 180 millimeter canvas.`
 2. `Draw a radial mechanical flower made from twelve repeated curved blades, a central spiral, and a rectangular signature area, fitting inside a 180 by 180 millimeter canvas.`
 3. `Draw three concentric orbital rings around a six-sided hub, with four short alignment ticks, inside a 180 by 180 millimeter canvas.`
 4. `Draw a calibration field of seven parallel sine waves with alternating phase, framed by a rectangle, inside a 180 by 180 millimeter canvas.`
