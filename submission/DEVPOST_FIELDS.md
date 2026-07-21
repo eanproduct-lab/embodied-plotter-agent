@@ -61,7 +61,7 @@ Improve calibrated ArUco accuracy, add controlled recovery from temporary camera
 
 - Public YouTube video: `[PENDING]`
 - Repository: `[PENDING]`
-- Primary Codex Session ID: `[PENDING]`
+- Primary Codex Session ID: `019f83a5-1148-7403-8594-b0ba947b0bdb`
 
 ## Testing instructions
 

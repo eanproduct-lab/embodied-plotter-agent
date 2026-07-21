@@ -21,14 +21,14 @@ Authoritative sources:
 - [x] Pre-existing hardware/software separated from new Build Week work.
 - [x] MIT license and third-party dependencies disclosed.
 - [x] No committed secrets found by repository scan.
-- [ ] Final video is 3:00 or less.
-- [ ] Final video visibly demonstrates the working product.
-- [ ] Final video has English audio covering the project, Codex, and GPT-5.6.
+- [x] Final video is 3:00 or less (verified duration: 178.000 seconds).
+- [x] Final video visibly demonstrates the working product.
+- [x] Final video has English audio covering the project, Codex, and GPT-5.6.
 - [ ] Final video contains no unlicensed music, third-party marks, or private information.
 - [ ] Video uploaded as Public on YouTube and checked signed out.
 - [ ] Repository URL inserted and accessible to judges.
 - [ ] If repository remains private, access granted to testing@devpost.com and build-week-event@openai.com.
-- [ ] Primary Codex Session ID copied from `/status` and inserted.
+- [x] Primary Codex Session ID copied from `/status` and inserted: `019f83a5-1148-7403-8594-b0ba947b0bdb`.
 - [ ] Final Devpost draft reviewed and submitted before July 21, 2026 at 5:00 PM PDT.
 
 ## Judging alignment
