@@ -18,7 +18,7 @@ Windows PowerShell:
 .\run_demo.cmd
 ```
 
-Open `http://127.0.0.1:8000`. The first run creates `.venv` and installs the project. The `.cmd` wrapper bypasses restrictive PowerShell script policy only for this checked-in launcher. With no `OPENAI_API_KEY`, the planner and report interpretation use conspicuously labeled cached GPT-5.6 fixtures; geometry, validation, G-code, Moonraker simulation, frames, OpenCV, and reporting remain real local execution.
+Open `http://127.0.0.1:8000`. The first run creates `.venv` and installs the project. The `.cmd` wrapper bypasses restrictive PowerShell script policy only for this checked-in launcher. With the default `api` planner backend and no `OPENAI_API_KEY`, the planner and report interpretation use conspicuously labeled cached GPT-5.6 fixtures; geometry, validation, G-code, Moonraker simulation, frames, OpenCV, and reporting remain real local execution.
 
 Fast noninteractive proof:
 
@@ -37,6 +37,26 @@ export OPENAI_MODEL='gpt-5.6-sol'
 ```
 
 The OpenAI Responses API parses directly into Pydantic models with `store=False`. Every run stores the requested model, exact returned model, response ID, purpose, and timestamp. A rejected specification can be repaired through `POST /api/jobs/{job_id}/repair`; the repaired result must pass the same deterministic validators. Final interpretation receives only aggregated plan and vision metrics, never the raw stream.
+
+### Live mode with ChatGPT/Codex login (no Platform API key)
+
+On a trusted private host with Codex CLI installed, authenticate the service user once and select the isolated CLI backend:
+
+```sh
+codex login --device-auth
+export OPENAI_PLANNER_BACKEND=codex_cli
+export OPENAI_MODEL=gpt-5.6-sol
+export CODEX_BIN=/usr/local/bin/codex
+./run_demo.sh
+```
+
+For a headless SSH host when device authentication is unavailable, forward the Codex callback port from the operator machine:
+
+```sh
+ssh -o ExitOnForwardFailure=yes -L 1455:127.0.0.1:1455 -t user@host "codex login"
+```
+
+This backend invokes `codex exec` ephemerally with strict JSON Schema output. Shell, apps, hooks, subagents, plugins, memories, goals, and web search are disabled; API-key variables are removed from the child environment. Pydantic validation and every deterministic drawing/G-code safety gate still run after model output.
 
 ## Demonstration prompts
 

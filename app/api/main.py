@@ -71,6 +71,8 @@ def create_app(service: PlotterService | None = None) -> FastAPI:
             "status": "ok",
             "mode": "simulation" if current.config["moonraker"].get("simulated", True) else "physical-capable",
             "physical_execution_enabled": os.getenv("PHYSICAL_EXECUTION_ENABLED", "false").lower() == "true",
+            "planner_backend": current.planner.backend,
+            "planner_model": current.planner.model,
         }
 
     @api.get("/api/sample-prompts")

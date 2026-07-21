@@ -21,7 +21,33 @@ sudo deployment/orangepi/configure_services.sh \
   --apply
 ```
 
-Add `OPENAI_API_KEY` manually to `/etc/embodied-plotter-agent.env` with mode 0600. Keep `OPENAI_MODEL=gpt-5.6-sol` (or another available GPT-5.6 model). `PHYSICAL_EXECUTION_ENABLED=false` remains the default.
+For Responses API mode, add `OPENAI_API_KEY` manually to `/etc/embodied-plotter-agent.env` with mode 0600. Keep `OPENAI_MODEL=gpt-5.6-sol` (or another available GPT-5.6 model). `PHYSICAL_EXECUTION_ENABLED=false` remains the default.
+
+For ChatGPT/Codex authentication without a Platform API key, install Codex CLI for the detected architecture, then authenticate as the same unprivileged user used by `plotter-agent.service`:
+
+```sh
+codex login --device-auth
+codex login status
+```
+
+For an SSH-only host, run this from the operator computer and open the printed URL locally:
+
+```sh
+ssh -o ExitOnForwardFailure=yes -L 1455:127.0.0.1:1455 -t orangepi@HOST "codex login"
+```
+
+Set these entries in `/etc/embodied-plotter-agent.env`:
+
+```dotenv
+OPENAI_PLANNER_BACKEND=codex_cli
+OPENAI_MODEL=gpt-5.6-sol
+OPENAI_REASONING_EFFORT=low
+CODEX_BIN=/usr/local/bin/codex
+CODEX_TIMEOUT_SECONDS=180
+CODEX_HOME=/home/orangepi/.codex
+```
+
+If the systemd unit uses `ProtectHome=read-only`, add a drop-in containing `ReadWritePaths=/home/orangepi/.codex` so Codex can refresh its own credential file. Keep the directory private, never copy `auth.json` into the repository, and preserve `PHYSICAL_EXECUTION_ENABLED=false` until physical execution is explicitly authorized.
 
 The agent binds to `127.0.0.1:8000` by default. For remote browser access,
 keep that loopback binding and expose it only inside a private tailnet with
