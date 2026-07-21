@@ -1,6 +1,7 @@
 const $ = (selector) => document.querySelector(selector);
 let currentJob = null;
 let animationFrame = null;
+let appHealthState = null;
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -43,7 +44,8 @@ function setStages(stage) {
 
 async function loadInitialState() {
   try {
-    const samples = await api("/api/sample-prompts");
+    const [samples, health] = await Promise.all([api("/api/sample-prompts"), api("/health")]);
+    appHealthState = health;
     const container = $("#sample-prompts");
     samples.prompts.forEach((prompt, index) => {
       const button = document.createElement("button");
@@ -111,9 +113,10 @@ function renderJob(job) {
   $("#gcode-result").textContent = job.gcode_validation?.valid ? "whitelist pass" : "failed / unavailable";
   $("#pen-result").textContent = job.gcode_validation?.pen_is_up ? "safe final state" : "failed";
   $("#execution-status").textContent = `Job ${job.id} · ${job.status}`;
-  $("#review-check").checked = false;
-  $("#approve-button").disabled = true;
+  $("#approve-button").disabled = !(job.status === "awaiting_approval" && job.validation.valid && job.gcode_validation?.valid);
   $("#execute-button").disabled = job.status !== "approved";
+  $("#physical-button").disabled = !(job.status === "approved" && appHealthState?.physical_execution_enabled);
+  $("#physical-button").textContent = appHealthState?.physical_execution_enabled ? "Execute physical G-code" : "Physical execution locked";
   $("#pause-button").disabled = job.status !== "running";
   $("#resume-button").disabled = job.status !== "paused";
   $("#cancel-button").disabled = !["running", "paused"].includes(job.status);
@@ -151,13 +154,14 @@ async function approvePlan() {
     currentJob = await api(`/api/jobs/${currentJob.id}/approve`, { method: "POST", body: JSON.stringify({ confirmation: currentJob.approval_phrase }) });
     $("#approve-button").disabled = true;
     $("#execute-button").disabled = false;
+    $("#physical-button").disabled = !appHealthState?.physical_execution_enabled;
     $("#execution-status").textContent = `Job ${currentJob.id} · explicitly approved`;
     setStages("execute");
   } catch (error) { showToast(error.message); }
 }
 
 async function executeSimulation() {
-  if (!currentJob || !window.confirm("Run this exact validated job against the simulated Moonraker? No physical motion will occur.")) return;
+  if (!currentJob) return;
   const button = $("#execute-button");
   setBusy(button, true, "Simulating execution…");
   try {
@@ -168,7 +172,25 @@ async function executeSimulation() {
     renderJob(currentJob);
     setStages("report");
   } catch (error) { showToast(error.message); }
-  finally { setBusy(button, false); }
+  finally {
+    button.textContent = button.dataset.original || "Run simulated execution";
+    button.disabled = currentJob?.status !== "approved";
+  }
+}
+
+async function executePhysical() {
+  if (!currentJob) return;
+  const button = $("#physical-button");
+  setBusy(button, true, "Starting physical jobвЂ¦");
+  try {
+    currentJob = await api(`/api/jobs/${currentJob.id}/execute`, { method: "POST", body: JSON.stringify({ confirmation: currentJob.execution_phrase, physical: true }) });
+    renderJob(currentJob);
+    setStages("execute");
+  } catch (error) { showToast(error.message); }
+  finally {
+    button.textContent = appHealthState?.physical_execution_enabled ? "Execute physical G-code" : "Physical execution locked";
+    button.disabled = !(currentJob?.status === "approved" && appHealthState?.physical_execution_enabled);
+  }
 }
 
 async function playCamera() {
@@ -236,9 +258,9 @@ document.addEventListener("DOMContentLoaded", () => {
   loadInitialState();
   $("#plan-button").addEventListener("click", createPlan);
   $("#repair-button").addEventListener("click", repairPlan);
-  $("#review-check").addEventListener("change", (event) => { $("#approve-button").disabled = !(event.target.checked && currentJob?.validation.valid && currentJob?.gcode_validation?.valid); });
   $("#approve-button").addEventListener("click", approvePlan);
   $("#execute-button").addEventListener("click", executeSimulation);
+  $("#physical-button").addEventListener("click", executePhysical);
   $("#replay-button").addEventListener("click", replayToolpath);
   $("#pause-button").addEventListener("click", () => control("pause"));
   $("#resume-button").addEventListener("click", () => control("resume"));

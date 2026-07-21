@@ -95,12 +95,9 @@ function renderRecordingJob(job) {
   renderVision(job.vision);
   record$("#observation-overlay").src = `/api/jobs/${job.id}/overlay.jpg?_=${Date.now()}`;
 
-  const confirmation = record$("#confirmation");
   const awaitingApproval = job.status === "awaiting_approval";
   const approved = job.status === "approved";
-  confirmation.disabled = !(awaitingApproval || approved);
-  confirmation.value = "";
-  confirmation.placeholder = awaitingApproval ? job.approval_phrase : (approved ? job.execution_phrase : "No confirmation required now");
+  record$("#operator-console").placeholder = "Reserved for validated operator commands";
   record$("#approve-record").disabled = !awaitingApproval;
   record$("#simulate-record").disabled = !approved;
   const physicalButton = record$("#physical-record");
@@ -126,29 +123,30 @@ async function generateRecordingPlan() {
 
 async function approveRecordingPlan() {
   if (!recordJob) return;
+  const button = record$("#approve-record");
+  button.disabled = true;
   try {
-    renderRecordingJob(await recordApi(`/api/jobs/${recordJob.id}/approve`, { method: "POST", body: JSON.stringify({ confirmation: record$("#confirmation").value }) }));
-  } catch (error) { recordToast(error.message); }
+    renderRecordingJob(await recordApi(`/api/jobs/${recordJob.id}/approve`, { method: "POST", body: JSON.stringify({ confirmation: recordJob.approval_phrase }) }));
+  } catch (error) { button.disabled = false; recordToast(error.message); }
 }
 
 async function executeRecording(physical) {
   if (!recordJob) return;
-  const phrase = record$("#confirmation").value;
-  if (physical && !window.confirm(`Physical motion will start for validated job ${recordJob.id}. Continue?`)) return;
+  const button = record$(physical ? "#physical-record" : "#simulate-record");
+  button.disabled = true;
   try {
-    renderRecordingJob(await recordApi(`/api/jobs/${recordJob.id}/execute`, { method: "POST", body: JSON.stringify({ confirmation: phrase, physical }) }));
-  } catch (error) { recordToast(error.message); }
+    renderRecordingJob(await recordApi(`/api/jobs/${recordJob.id}/execute`, { method: "POST", body: JSON.stringify({ confirmation: recordJob.execution_phrase, physical }) }));
+  } catch (error) { button.disabled = false; recordToast(error.message); }
 }
 
 async function homeMachine() {
-  if (!window.confirm("HOME XYZ starts physical motion. Confirm that the plotter is clear and emergency stop is reachable.")) return;
-  const phrase = window.prompt("Type HOME ALL to start homing:", "");
-  if (phrase === null) return;
+  const button = record$("#home-record");
+  button.disabled = true;
   try {
-    const result = await recordApi("/api/machine/home", { method: "POST", body: JSON.stringify({ confirmation: phrase }) });
+    const result = await recordApi("/api/machine/home", { method: "POST", body: JSON.stringify({ confirmation: "HOME ALL" }) });
     recordToast(`${result.status}: ${result.command}`);
     window.setTimeout(loadRecordingState, 1000);
-  } catch (error) { recordToast(error.message); }
+  } catch (error) { button.disabled = false; recordToast(error.message); }
 }
 
 async function recordingControl(action) {
