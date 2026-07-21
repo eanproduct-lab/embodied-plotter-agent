@@ -76,6 +76,10 @@ class MoonrakerClient:
     async def print_start(self, filename: str) -> dict[str, Any]:
         return await self._request("POST", "/printer/print/start", params={"filename": filename})
 
+    async def home_all(self) -> dict[str, Any]:
+        """Home every configured axis using one fixed, non-user-supplied command."""
+        return await self._request("POST", "/printer/gcode/script", params={"script": "G28"})
+
     async def pause(self) -> dict[str, Any]:
         return await self._request("POST", "/printer/print/pause")
 
@@ -159,6 +163,9 @@ class SimulatedMoonraker:
         self.print_state = "printing"
         self.progress = 0.0
         return {"started": filename}
+
+    async def home_all(self) -> dict[str, Any]:
+        return {"homed_axes": "xyz", "simulated": True}
 
     async def pause(self) -> dict[str, Any]:
         if self.print_state == "printing":

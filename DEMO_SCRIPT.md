@@ -16,7 +16,7 @@ The OpenAI Build Week demo must be no longer than three minutes, uploaded to You
 
 - Record at 1920×1080, 30 fps, with the browser at 100% zoom and `/recording` full-screen.
 - Capture system audio only if useful; clear English narration is mandatory.
-- Keep the canvas camera as the dominant panel, nozzle camera at upper right, planned SVG in the center, and safety/vision telemetry visible.
+- Keep the canvas camera as the dominant panel, the 180-degree-corrected nozzle camera immediately beside it, the planned SVG at upper right, and safety/vision telemetry visible.
 - Use the acoustic Chladni mode (12,5) prompt already loaded in the page.
 - For the final competition take, confirm the badge says `LIVE GPT-5.6`; a `CACHED GPT-5.6 FIXTURE` badge must be described honestly and should be reserved for judge/offline fallback.
 - Before recording, home and calibrate under supervision, start with the pen up, clean the selected 180×180 mm region, focus both cameras, and perform a five-second test capture.

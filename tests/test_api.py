@@ -42,6 +42,11 @@ def test_recording_dashboard_and_camera_allowlist(service) -> None:
         page = client.get("/recording")
         assert page.status_code == 200
         assert "16:9 live recording dashboard" in page.text
+        assert 'id="home-record"' in page.text
+        assert 'id="physical-record"' in page.text
+        assert 'id="pause-record"' in page.text
+        assert 'id="resume-record"' in page.text
+        assert client.post("/api/machine/home", json={"confirmation": "HOME ALL"}).status_code == 403
         cameras = client.get("/api/cameras/status").json()
         assert {camera["name"] for camera in cameras["cameras"]} == {"canvas", "nozzle"}
         assert client.get("/api/cameras/not-configured/snapshot.jpg").status_code == 404

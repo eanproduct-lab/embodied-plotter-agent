@@ -168,6 +168,26 @@ class PlotterService:
         self._persist_state(job)
         return job
 
+    async def home_all(self, confirmation: str) -> dict[str, Any]:
+        if os.getenv("PHYSICAL_EXECUTION_ENABLED", "false").lower() != "true":
+            raise PermissionError("physical execution is disabled; set PHYSICAL_EXECUTION_ENABLED=true")
+        if isinstance(self.moonraker, SimulatedMoonraker):
+            raise PermissionError("physical homing cannot use simulated Moonraker")
+        if confirmation != "HOME ALL":
+            raise ValueError("explicit homing phrase does not match")
+
+        server_status = await self.moonraker.server_status()
+        printer_status = await self.moonraker.printer_status()
+        if server_status.get("klippy_state") != "ready" or printer_status.get("state") != "ready":
+            raise RuntimeError("physical homing refused: Klipper is not ready")
+        machine_status = await self.moonraker.machine_status()
+        print_state = str(machine_status.get("print_stats", {}).get("state", "")).lower()
+        if print_state in {"printing", "paused"}:
+            raise RuntimeError(f"physical homing refused while print state is {print_state}")
+
+        await self.moonraker.home_all()
+        return {"status": "homing_started", "command": "G28"}
+
     async def execute(self, job_id: str, confirmation: str, physical: bool = False) -> JobRecord:
         job = self.get_job(job_id)
         if job.status != "approved":
@@ -232,9 +252,7 @@ class PlotterService:
         await execution_moonraker.upload_content(job.gcode.filename, job.gcode.content)
         await execution_moonraker.print_start(job.gcode.filename)
         if physical:
-            task = asyncio.create_task(self._monitor_physical(job))
-            self.monitor_tasks.add(task)
-            task.add_done_callback(self.monitor_tasks.discard)
+            self._start_physical_monitor(job)
         else:
             assert isinstance(execution_moonraker, SimulatedMoonraker)
             async for event in execution_moonraker.play(7):
@@ -258,6 +276,8 @@ class PlotterService:
 
     async def pause(self, job_id: str) -> JobRecord:
         job = self.get_job(job_id)
+        if job.status != "running":
+            raise ValueError(f"job cannot be paused from status {job.status}")
         await self._execution_client(job).pause()
         job.status = "paused"
         self._persist_state(job)
@@ -265,13 +285,19 @@ class PlotterService:
 
     async def resume(self, job_id: str) -> JobRecord:
         job = self.get_job(job_id)
+        if job.status != "paused":
+            raise ValueError(f"job cannot be resumed from status {job.status}")
         await self._execution_client(job).resume()
         job.status = "running"
+        if job.mode == "physical":
+            self._start_physical_monitor(job)
         self._persist_state(job)
         return job
 
     async def cancel(self, job_id: str) -> JobRecord:
         job = self.get_job(job_id)
+        if job.status not in {"running", "paused"}:
+            raise ValueError(f"job cannot be cancelled from status {job.status}")
         await self._execution_client(job).cancel()
         job.status = "cancelled"
         self._finalize(job)
@@ -293,6 +319,11 @@ class PlotterService:
 
     def _execution_client(self, job: JobRecord) -> MoonrakerClient | SimulatedMoonraker:
         return self.moonraker if job.mode == "physical" else self.simulation_moonraker
+
+    def _start_physical_monitor(self, job: JobRecord) -> None:
+        task = asyncio.create_task(self._monitor_physical(job))
+        self.monitor_tasks.add(task)
+        task.add_done_callback(self.monitor_tasks.discard)
 
     def _open_live_source(self) -> FrameSource:
         camera = self.config["camera"]

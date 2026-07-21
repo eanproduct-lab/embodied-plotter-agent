@@ -46,6 +46,9 @@ async function loadRecordingState() {
     const physical = record$("#physical-badge");
     physical.textContent = health.physical_execution_enabled ? "PHYSICAL ARMED" : "PHYSICAL LOCKED";
     statusClass(physical, health.physical_execution_enabled ? "warning" : "danger");
+    const homingReady = moonraker.connected && !moonraker.simulated
+      && moonraker.server?.klippy_state === "ready" && moonraker.printer?.state === "ready";
+    record$("#home-record").disabled = !(health.physical_execution_enabled && homingReady);
     const names = new Set(cameras.cameras.filter((camera) => camera.configured).map((camera) => camera.name));
     for (const name of ["canvas", "nozzle"]) {
       const label = record$(`#${name}-live`);
@@ -102,8 +105,9 @@ function renderRecordingJob(job) {
   record$("#simulate-record").disabled = !approved;
   const physicalButton = record$("#physical-record");
   physicalButton.disabled = !(approved && healthState?.physical_execution_enabled);
-  physicalButton.textContent = healthState?.physical_execution_enabled ? "Execute physical" : "Physical locked";
+  physicalButton.textContent = "Execute G-code";
   record$("#pause-record").disabled = job.status !== "running";
+  record$("#resume-record").disabled = job.status !== "paused";
   record$("#cancel-record").disabled = !["running", "paused"].includes(job.status);
 
   if (["running", "paused"].includes(job.status)) startJobPolling();
@@ -136,6 +140,17 @@ async function executeRecording(physical) {
   } catch (error) { recordToast(error.message); }
 }
 
+async function homeMachine() {
+  if (!window.confirm("HOME XYZ starts physical motion. Confirm that the plotter is clear and emergency stop is reachable.")) return;
+  const phrase = window.prompt("Type HOME ALL to start homing:", "");
+  if (phrase === null) return;
+  try {
+    const result = await recordApi("/api/machine/home", { method: "POST", body: JSON.stringify({ confirmation: phrase }) });
+    recordToast(`${result.status}: ${result.command}`);
+    window.setTimeout(loadRecordingState, 1000);
+  } catch (error) { recordToast(error.message); }
+}
+
 async function recordingControl(action) {
   if (!recordJob) return;
   try { renderRecordingJob(await recordApi(`/api/jobs/${recordJob.id}/${action}`, { method: "POST", body: "{}" })); }
@@ -161,10 +176,12 @@ document.addEventListener("DOMContentLoaded", () => {
   record$("#nozzle-stream").addEventListener("load", () => setCameraState("nozzle", true));
   record$("#nozzle-stream").addEventListener("error", () => setCameraState("nozzle", false));
   record$("#generate-record").addEventListener("click", generateRecordingPlan);
+  record$("#home-record").addEventListener("click", homeMachine);
   record$("#approve-record").addEventListener("click", approveRecordingPlan);
   record$("#simulate-record").addEventListener("click", () => executeRecording(false));
   record$("#physical-record").addEventListener("click", () => executeRecording(true));
   record$("#pause-record").addEventListener("click", () => recordingControl("pause"));
+  record$("#resume-record").addEventListener("click", () => recordingControl("resume"));
   record$("#cancel-record").addEventListener("click", () => recordingControl("cancel"));
   loadRecordingState();
 });

@@ -18,6 +18,8 @@ async def test_moonraker_client_with_mocked_server() -> None:
 
     async def handler(request: httpx.Request) -> httpx.Response:
         requests.append((request.method, request.url.path))
+        if request.url.path == "/printer/gcode/script":
+            assert request.url.params["script"] == "G28"
         if request.url.path == "/server/info":
             result = {"klippy_state": "ready"}
         elif request.url.path == "/printer/info":
@@ -37,6 +39,7 @@ async def test_moonraker_client_with_mocked_server() -> None:
     await client.file_list()
     await client.upload_content("safe.gcode", "G90\n")
     await client.print_start("safe.gcode")
+    await client.home_all()
     await client.pause()
     await client.resume()
     await client.cancel()
@@ -49,6 +52,7 @@ async def test_moonraker_client_with_mocked_server() -> None:
         ("GET", "/server/files/list"),
         ("POST", "/server/files/upload"),
         ("POST", "/printer/print/start"),
+        ("POST", "/printer/gcode/script"),
         ("POST", "/printer/print/pause"),
         ("POST", "/printer/print/resume"),
         ("POST", "/printer/print/cancel"),
@@ -78,6 +82,31 @@ async def test_physical_execution_is_locked_by_default(service) -> None:
     service.approve(job.id, f"APPROVE {job.id}")
     with pytest.raises(PermissionError, match="PHYSICAL_EXECUTION_ENABLED"):
         await service.execute(job.id, f"EXECUTE {job.id}", physical=True)
+
+
+@pytest.mark.asyncio
+async def test_home_is_fixed_confirmed_and_physical_only(service, monkeypatch: pytest.MonkeyPatch) -> None:
+    class ReadyMoonraker:
+        homed = False
+
+        async def server_status(self): return {"klippy_state": "ready"}
+        async def printer_status(self): return {"state": "ready"}
+        async def machine_status(self): return {"print_stats": {"state": "standby"}}
+        async def home_all(self):
+            self.homed = True
+            return {"ok": True}
+
+    with pytest.raises(PermissionError, match="PHYSICAL_EXECUTION_ENABLED"):
+        await service.home_all("HOME ALL")
+
+    moonraker = ReadyMoonraker()
+    service.moonraker = moonraker
+    monkeypatch.setenv("PHYSICAL_EXECUTION_ENABLED", "true")
+    with pytest.raises(ValueError, match="homing phrase"):
+        await service.home_all("G28")
+    result = await service.home_all("HOME ALL")
+    assert result == {"status": "homing_started", "command": "G28"}
+    assert moonraker.homed is True
 
 
 @pytest.mark.asyncio

@@ -195,17 +195,41 @@ def create_app(service: PlotterService | None = None) -> FastAPI:
         except (ValueError, RuntimeError, MoonrakerError) as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
+    @api.post("/api/machine/home")
+    async def home_machine(payload: ConfirmationRequest, request: Request) -> dict:
+        try:
+            return await get_service(request).home_all(payload.confirmation)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except (ValueError, RuntimeError, MoonrakerError) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
     @api.post("/api/jobs/{job_id}/pause")
     async def pause(job_id: str, request: Request) -> dict:
-        return (await get_service(request).pause(job_id)).public()
+        try:
+            return (await get_service(request).pause(job_id)).public()
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except (ValueError, MoonrakerError) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @api.post("/api/jobs/{job_id}/resume")
     async def resume(job_id: str, request: Request) -> dict:
-        return (await get_service(request).resume(job_id)).public()
+        try:
+            return (await get_service(request).resume(job_id)).public()
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except (ValueError, MoonrakerError) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @api.post("/api/jobs/{job_id}/cancel")
     async def cancel(job_id: str, request: Request) -> dict:
-        return (await get_service(request).cancel(job_id)).public()
+        try:
+            return (await get_service(request).cancel(job_id)).public()
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except (ValueError, MoonrakerError) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @api.get("/api/jobs/{job_id}/camera.jpg")
     async def camera_frame(

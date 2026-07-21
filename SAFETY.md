@@ -35,6 +35,12 @@ Planning creates `APPROVE <job-id>`; the human must review and submit it. Execut
 
 Failure of any gate returns no-start. During execution, camera/Moonraker loss and excessive deviation request pause; estimated out-of-bounds requests cancel. Pause/cancel outcomes and reasons are recorded.
 
+The recording dashboard's `Home XYZ` control is also fail-closed. It accepts no
+user-supplied G-code: the server exposes only a fixed `G28`, requires
+`PHYSICAL_EXECUTION_ENABLED=true`, real Moonraker, ready Klipper, an idle print
+state, a browser warning, and the exact phrase `HOME ALL`. `Pause` and `Resume`
+use Moonraker's dedicated print-control endpoints and reject invalid job states.
+
 Simulation uses a dedicated `SimulatedMoonraker` even when a real Moonraker is
 configured for physical mode. A request with `physical=false` cannot upload a
 file to, start, pause, resume, or cancel the real printer.
