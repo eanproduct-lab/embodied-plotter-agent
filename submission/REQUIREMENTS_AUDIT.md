@@ -11,7 +11,7 @@ Authoritative sources:
 ## Required
 
 - [ ] Entrant personally confirms legal-age, eligible-country, sanctions, employment, and conflict-of-interest requirements in the official rules.
-- [ ] Any team members are added in Devpost and have accepted before the deadline, or the project is submitted as an individual entry.
+- [x] Submitted as an individual entry on Devpost.
 - [x] Working project using Codex and GPT-5.6.
 - [x] One selected track: Apps for Your Life.
 - [x] English project description explaining features and functionality.
@@ -29,7 +29,7 @@ Authoritative sources:
 - [x] Public repository URL inserted: `https://github.com/eanproduct-lab/embodied-plotter-agent`.
 - [x] Private-repository judge access is not required because the repository is public.
 - [x] Primary Codex Session ID copied from `/status` and inserted: `019f83a5-1148-7403-8594-b0ba947b0bdb`.
-- [ ] Final Devpost draft reviewed and submitted before July 21, 2026 at 5:00 PM PDT.
+- [x] Final Devpost project submitted and confirmed by the `Project submitted!` success state: `https://devpost.com/software/embodied-plotter-agent`.
 
 ## Judging alignment
 
