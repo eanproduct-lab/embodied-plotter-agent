@@ -71,3 +71,49 @@ The application uses a conservative 180×180 mm logical canvas by default and do
 4. No physical homing, pen-height, canvas-origin, emergency-stop, or camera calibration was authorized or tested.
 
 These blockers do not prevent the deterministic judge demo.
+
+## Live hardware update after recabling (2026-07-21)
+
+This section supersedes the earlier discovery-only blocker state above. The
+following checks were performed on the live systems without homing or motion:
+
+- Orange Pi Klipper, Moonraker, crowsnest, and nginx are active. Moonraker
+  reports `klippy_connected=true`, `klippy_state=ready`, and no failed
+  components.
+- SKR Pico is present as
+  `/dev/serial/by-id/usb-Klipper_rp2040_45503571278F3238-if00` and resolves to
+  `/dev/ttyACM0`. The active `printer.cfg` uses this same stable identifier.
+- The existing `[include shell_command.cfg]` and required
+  `gcode_shell_command` definitions remain present. No printer configuration,
+  Z speed, firmware, or MCU flash was changed.
+- Nozzle camera is pinned to
+  `/dev/v4l/by-path/platform-fc800000.usb-usb-0:1:1.0-video-index0` on port
+  8080. Canvas camera is pinned to
+  `/dev/v4l/by-path/platform-fc880000.usb-usb-0:1:1.0-video-index0` on port
+  8081.
+- Both cameras use MJPEG at 1280x720 with a requested 30 fps and automatic
+  exposure and white balance. Gain is 100, saturation 60, contrast 1, and
+  gamma 100. Both snapshot endpoints returned HTTP 200, and visual inspection
+  confirmed restored color without the prior corruption.
+- Moonraker advertises both Fluidd cameras with the continuous
+  `mjpegstreamer` service, target 30 fps, and idle target 24 fps. A live Fluidd
+  verification showed 24 fps for Canvas_CAM and 30 fps for Nozzle_CAM.
+- Both cameras currently enumerate at USB high speed (480 Mbit/s), not USB
+  SuperSpeed, even though SuperSpeed root hubs are present. Current 720p
+  streaming meets the UI frame-rate target; 4K30 is not claimed or tested.
+- KlipperScreen on ATOL now has an explicit `X500 Plotter` entry targeting
+  Orange Pi Moonraker at `10.156.148.6:7125`. Its websocket connected, the
+  remote printer initialized in `ready`, and a captured display frame showed
+  the Move, More, and Gcodes controls.
+- ATOL's duplicate local Klipper/Moonraker services remain enabled as a
+  rollback safeguard. They were not disabled during this recovery.
+
+Live backup and rollback points:
+
+- Orange Pi camera backup:
+  `/home/orangepi/plotter-backups/20260721T193100+0800_camera_color_fix`
+- ATOL KlipperScreen backup:
+  `/home/user/plotter-backups/20260721T143100+0300_remote_klipperscreen`
+
+Each directory contains a syntax-checked executable `rollback.sh`; neither
+backup was deleted.
