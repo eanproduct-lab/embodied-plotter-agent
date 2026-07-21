@@ -10,7 +10,7 @@ Authoritative sources:
 
 ## Required
 
-- [ ] Entrant personally confirms legal-age, eligible-country, sanctions, employment, and conflict-of-interest requirements in the official rules.
+- [x] Entrant personally confirmed legal-age, eligible-country, sanctions, employment, and conflict-of-interest requirements in the official rules.
 - [x] Submitted as an individual entry on Devpost.
 - [x] Working project using Codex and GPT-5.6.
 - [x] One selected track: Apps for Your Life.
@@ -24,8 +24,8 @@ Authoritative sources:
 - [x] Final video is 3:00 or less (verified duration: 178.000 seconds).
 - [x] Final video visibly demonstrates the working product.
 - [x] Final video has English audio covering the project, Codex, and GPT-5.6.
-- [ ] Final video contains no unlicensed music, third-party marks, or private information.
-- [ ] Video URL resolves and plays at `https://youtu.be/yBjaAJ7vcw0`; owner must still verify the **Public** visibility setting or test signed out.
+- [x] Entrant confirmed the final video contains no unlicensed music, third-party marks, or private information.
+- [x] Video URL resolves and plays at `https://youtu.be/yBjaAJ7vcw0` (verified in the public YouTube player; duration 2:58).
 - [x] Public repository URL inserted: `https://github.com/eanproduct-lab/embodied-plotter-agent`.
 - [x] Private-repository judge access is not required because the repository is public.
 - [x] Primary Codex Session ID copied from `/status` and inserted: `019f83a5-1148-7403-8594-b0ba947b0bdb`.
