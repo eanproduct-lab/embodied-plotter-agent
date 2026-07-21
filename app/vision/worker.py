@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.config import PROJECT_ROOT, load_all_config
-from app.vision import OpenCVFrameSource, SyntheticCamera, VisionPipeline
+from app.vision import HTTPSnapshotSource, OpenCVFrameSource, SyntheticCamera, VisionPipeline
 
 
 running = True
@@ -30,6 +30,11 @@ def main() -> None:
     synthetic = None
     if source_type == "synthetic":
         synthetic = SyntheticCamera(camera)
+    elif source_type == "snapshot":
+        value = str(camera.get("snapshot_url") or camera.get("display_cameras", {}).get("canvas", {}).get("snapshot_url") or "")
+        if not value:
+            raise RuntimeError("snapshot camera source requires snapshot_url")
+        source = HTTPSnapshotSource(value)
     else:
         value: int | str = str(camera.get("device", "/dev/video0"))
         if source_type in {"video", "rtsp", "mjpeg"}:
@@ -65,4 +70,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

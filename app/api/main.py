@@ -5,8 +5,9 @@ import os
 from pathlib import Path
 from typing import AsyncIterator
 
+import httpx
 from fastapi import Body, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -59,6 +60,10 @@ def create_app(service: PlotterService | None = None) -> FastAPI:
     async def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
 
+    @api.get("/recording", include_in_schema=False)
+    async def recording_dashboard() -> FileResponse:
+        return FileResponse(STATIC_DIR / "recording.html")
+
     @api.get("/health")
     async def health(request: Request) -> dict:
         current = get_service(request)
@@ -84,10 +89,69 @@ def create_app(service: PlotterService | None = None) -> FastAPI:
                 "connected": True,
                 "server": await current.moonraker.server_status(),
                 "printer": await current.moonraker.printer_status(),
+                "machine": await current.moonraker.machine_status(),
                 "simulated": current.config["moonraker"].get("simulated", True),
             }
         except MoonrakerError as exc:
             return {"connected": False, "error": str(exc), "simulated": False}
+
+    def camera_config(request: Request, camera_name: str) -> dict:
+        cameras = get_service(request).config["camera"].get("display_cameras", {})
+        camera = cameras.get(camera_name)
+        if not isinstance(camera, dict):
+            raise HTTPException(status_code=404, detail="unknown display camera")
+        return camera
+
+    @api.get("/api/cameras/status")
+    async def camera_status(request: Request) -> dict:
+        config = get_service(request).config["camera"]
+        cameras = config.get("display_cameras", {})
+        return {
+            "analysis_source": config.get("source", "synthetic"),
+            "analysis_fps": config.get("analysis_fps", 5),
+            "cameras": [
+                {"name": name, "label": value.get("label", name), "configured": bool(value.get("stream_url"))}
+                for name, value in sorted(cameras.items()) if isinstance(value, dict)
+            ],
+        }
+
+    @api.get("/api/cameras/{camera_name}/snapshot.jpg")
+    async def camera_snapshot(camera_name: str, request: Request) -> Response:
+        camera = camera_config(request, camera_name)
+        url = camera.get("snapshot_url")
+        if not url:
+            raise HTTPException(status_code=503, detail="camera snapshot is not configured")
+        try:
+            async with httpx.AsyncClient(timeout=5) as client:
+                upstream = await client.get(str(url))
+                upstream.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=502, detail=f"camera {camera_name} is unavailable") from exc
+        return Response(upstream.content, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @api.get("/api/cameras/{camera_name}/stream")
+    async def camera_stream(camera_name: str, request: Request) -> StreamingResponse:
+        camera = camera_config(request, camera_name)
+        url = camera.get("stream_url")
+        if not url:
+            raise HTTPException(status_code=503, detail="camera stream is not configured")
+
+        async def relay() -> AsyncIterator[bytes]:
+            timeout = httpx.Timeout(connect=5, read=None, write=5, pool=5)
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                try:
+                    async with client.stream("GET", str(url)) as upstream:
+                        upstream.raise_for_status()
+                        async for chunk in upstream.aiter_raw():
+                            yield chunk
+                except httpx.HTTPError:
+                    return
+
+        return StreamingResponse(
+            relay(),
+            media_type="multipart/x-mixed-replace; boundary=boundarydonotcross",
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+        )
 
     @api.post("/api/jobs")
     async def create_job(payload: PlanRequest, request: Request) -> JSONResponse:

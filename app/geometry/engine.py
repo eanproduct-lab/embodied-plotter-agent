@@ -105,6 +105,8 @@ class GeometryEngine:
                         )
                     )
             return repeated
+        if isinstance(obj, ParametricCurve) and obj.library_id == "chladni":
+            return self._chladni_paths(obj)
         return [VectorPath(obj.id, self._primitive_points(obj))]
 
     def _primitive_points(self, obj: DrawingObject) -> tuple[Point, ...]:
@@ -218,14 +220,126 @@ class GeometryEngine:
             for i in range(steps + 1):
                 t = 2 * math.pi * obj.turns * i / steps
                 raw.append((obj.center[0] + obj.scale_x_mm * math.sin(obj.lobes * t + math.pi / 2), obj.center[1] + obj.scale_y_mm * math.sin((obj.lobes - 1) * t)))
-        else:  # hypotrochoid
+        elif obj.library_id == "hypotrochoid":
             ratio = max(2, obj.lobes)
             for i in range(steps + 1):
                 t = 2 * math.pi * obj.turns * i / steps
                 x = obj.scale_x_mm * (0.65 * math.cos(t) + 0.35 * math.cos((ratio - 1) * t))
                 y = obj.scale_y_mm * (0.65 * math.sin(t) - 0.35 * math.sin((ratio - 1) * t))
                 raw.append((obj.center[0] + x, obj.center[1] + y))
+        else:
+            raise ValueError("chladni contours are emitted as multiple deterministic paths")
         return tuple(rotate(point, obj.center, obj.rotation_deg) for point in raw)
+
+    def _chladni_paths(self, obj: ParametricCurve) -> list[VectorPath]:
+        """Contour an idealized square-plate standing-wave nodal field.
+
+        The restricted library evaluates
+        cos(n*pi*u)cos(m*pi*v) - cos(m*pi*u)cos(n*pi*v) = 0 and uses a
+        deterministic marching-squares pass. It produces vector paths only;
+        no raster input or model-authored executable code is involved.
+        """
+        nx = max(64, min(320, int(math.ceil(2 * obj.scale_x_mm / self.resolution))))
+        ny = max(64, min(320, int(math.ceil(2 * obj.scale_y_mm / self.resolution))))
+        n = int(obj.lobes)
+        m = int(round(obj.turns))
+
+        def point(i: int, j: int) -> Point:
+            return (
+                obj.center[0] - obj.scale_x_mm + (2 * obj.scale_x_mm * i / nx),
+                obj.center[1] - obj.scale_y_mm + (2 * obj.scale_y_mm * j / ny),
+            )
+
+        def field(i: int, j: int) -> float:
+            u, v = i / nx, j / ny
+            return math.cos(n * math.pi * u) * math.cos(m * math.pi * v) - math.cos(m * math.pi * u) * math.cos(n * math.pi * v)
+
+        values = [[field(i, j) for i in range(nx + 1)] for j in range(ny + 1)]
+        segments: list[tuple[Point, Point]] = []
+
+        def interpolate(a: Point, b: Point, va: float, vb: float) -> Point:
+            denominator = va - vb
+            t = 0.5 if abs(denominator) < 1e-15 else va / denominator
+            t = min(1.0, max(0.0, t))
+            return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+        simple_cases: dict[int, tuple[tuple[int, int], ...]] = {
+            1: ((3, 0),), 2: ((0, 1),), 3: ((3, 1),), 4: ((1, 2),),
+            6: ((0, 2),), 7: ((2, 3),), 8: ((2, 3),), 9: ((0, 2),),
+            11: ((1, 2),), 12: ((3, 1),), 13: ((0, 1),), 14: ((3, 0),),
+        }
+        for j in range(ny):
+            for i in range(nx):
+                corners = (point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1))
+                levels = (values[j][i], values[j][i + 1], values[j + 1][i + 1], values[j + 1][i])
+                case = sum((1 << index) for index, value in enumerate(levels) if value >= 0)
+                if case in (0, 15):
+                    continue
+                edge_vertices = ((0, 1), (1, 2), (2, 3), (3, 0))
+                crossings: dict[int, Point] = {}
+                for edge, (a_index, b_index) in enumerate(edge_vertices):
+                    if (levels[a_index] >= 0) != (levels[b_index] >= 0):
+                        crossings[edge] = interpolate(corners[a_index], corners[b_index], levels[a_index], levels[b_index])
+                pairs = simple_cases.get(case)
+                if pairs is None and case in (5, 10):
+                    center_value = sum(levels) / 4
+                    if (case == 5 and center_value >= 0) or (case == 10 and center_value < 0):
+                        pairs = ((0, 1), (2, 3))
+                    else:
+                        pairs = ((3, 0), (1, 2))
+                for edge_a, edge_b in pairs or ():
+                    if edge_a in crossings and edge_b in crossings:
+                        segments.append((crossings[edge_a], crossings[edge_b]))
+
+        def key(value: Point) -> tuple[int, int]:
+            return (round(value[0] * 1_000_000), round(value[1] * 1_000_000))
+
+        adjacency: dict[tuple[int, int], list[int]] = {}
+        endpoints: list[tuple[tuple[int, int], tuple[int, int]]] = []
+        coordinates: dict[tuple[int, int], Point] = {}
+        for a, b in segments:
+            ka, kb = key(a), key(b)
+            if ka == kb:
+                continue
+            index = len(endpoints)
+            endpoints.append((ka, kb))
+            coordinates[ka], coordinates[kb] = a, b
+            adjacency.setdefault(ka, []).append(index)
+            adjacency.setdefault(kb, []).append(index)
+
+        unused = set(range(len(endpoints)))
+        paths: list[VectorPath] = []
+
+        def trace(start_node: tuple[int, int], start_edge: int) -> tuple[Point, ...]:
+            nodes = [start_node]
+            node, edge = start_node, start_edge
+            while edge in unused:
+                unused.remove(edge)
+                a, b = endpoints[edge]
+                node = b if node == a else a
+                nodes.append(node)
+                candidates = sorted(candidate for candidate in adjacency.get(node, ()) if candidate in unused)
+                if not candidates:
+                    break
+                edge = candidates[0]
+            return tuple(coordinates[item] for item in nodes)
+
+        starts = sorted((node, edges[0]) for node, edges in adjacency.items() if len(edges) == 1)
+        traces: list[tuple[Point, ...]] = []
+        for node, edge in starts:
+            if edge in unused:
+                traces.append(trace(node, edge))
+        while unused:
+            edge = min(unused)
+            traces.append(trace(endpoints[edge][0], edge))
+
+        minimum_length = max(1.5, self.resolution * 2)
+        for points in traces:
+            if len(points) < 2 or sum(distance(a, b) for a, b in zip(points, points[1:])) < minimum_length:
+                continue
+            rotated = tuple(rotate(value, obj.center, obj.rotation_deg) for value in points)
+            paths.append(VectorPath(f"{obj.id}_{len(paths):03d}", rotated))
+        return paths
 
 
 def geometry_result(paths: Iterable[VectorPath]) -> GeometryResult:
@@ -241,4 +355,3 @@ def geometry_result(paths: Iterable[VectorPath]) -> GeometryResult:
         length,
         (min(xs), min(ys), max(xs), max(ys)),
     )
-

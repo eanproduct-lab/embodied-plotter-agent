@@ -58,6 +58,10 @@ class MoonrakerClient:
     async def printer_status(self) -> dict[str, Any]:
         return await self._request("GET", "/printer/info")
 
+    async def machine_status(self) -> dict[str, Any]:
+        result = await self._request("GET", "/printer/objects/query?toolhead&gcode_move&print_stats&virtual_sdcard")
+        return result.get("status", result)
+
     async def print_progress(self) -> dict[str, Any]:
         return await self._request("GET", "/printer/objects/query?print_stats&virtual_sdcard=progress")
 
@@ -123,6 +127,13 @@ class SimulatedMoonraker:
         if not self.connected:
             raise MoonrakerError("simulated Moonraker disconnected")
         return {"state": self.klippy_state, "state_message": "simulated printer", "hostname": "demo"}
+
+    async def machine_status(self) -> dict[str, Any]:
+        return {
+            "toolhead": {"homed_axes": "xyz", "position": [0.0, 0.0, 18.0, 0.0]},
+            "print_stats": {"state": self.print_state, "filename": self.active_filename},
+            "virtual_sdcard": {"progress": self.progress},
+        }
 
     async def print_progress(self) -> dict[str, Any]:
         return {

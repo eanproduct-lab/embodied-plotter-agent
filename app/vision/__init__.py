@@ -1,8 +1,9 @@
 from .pipeline import SyntheticCamera, VisionMetrics, VisionPipeline, VisionResult
-from .sources import FrameSource, ImageSequenceSource, OpenCVFrameSource
+from .sources import FrameSource, HTTPSnapshotSource, ImageSequenceSource, OpenCVFrameSource
 
 __all__ = [
     "FrameSource",
+    "HTTPSnapshotSource",
     "ImageSequenceSource",
     "OpenCVFrameSource",
     "SyntheticCamera",

@@ -8,7 +8,13 @@ MECHANICAL_FLOWER_PROMPT = (
     "a central spiral, and a rectangular signature area, fitting inside a 180 by 180 millimeter canvas."
 )
 
+CHLADNI_PROMPT = (
+    "Draw an idealized Chladni acoustic standing-wave field in mode 12 by 5, "
+    "with crisp symmetric nodal curves and a square plate boundary, fitting inside a 180 by 180 millimeter canvas."
+)
+
 SAMPLE_PROMPTS = [
+    CHLADNI_PROMPT,
     MECHANICAL_FLOWER_PROMPT,
     "Draw three concentric orbital rings around a six-sided hub, with four short alignment ticks, inside a 180 by 180 millimeter canvas.",
     "Draw a calibration field of seven parallel sine waves with alternating phase, framed by a rectangle, inside a 180 by 180 millimeter canvas.",
@@ -17,6 +23,30 @@ SAMPLE_PROMPTS = [
 
 def cached_spec(prompt: str) -> DrawingSpec:
     lower = prompt.lower()
+    if "chladni" in lower or "standing-wave" in lower or "standing wave" in lower or "acoustic" in lower:
+        return DrawingSpec.model_validate(
+            {
+                "title": "Chladni acoustic resonance - mode (12,5)",
+                "canvas": {"width_mm": 180, "height_mm": 180, "margin_mm": 10},
+                "composition": {"origin": [90, 90], "rotation_deg": 0, "scale": 1},
+                "objects": [
+                    {
+                        "id": "nodal_field",
+                        "type": "parametric_curve",
+                        "library_id": "chladni",
+                        "center": [90, 90],
+                        "scale_x_mm": 70,
+                        "scale_y_mm": 70,
+                        "turns": 5,
+                        "lobes": 12,
+                        "rotation_deg": 0,
+                    },
+                    {"id": "plate_boundary", "type": "rectangle", "x_mm": 14, "y_mm": 14, "width_mm": 152, "height_mm": 152, "rotation_deg": 0},
+                    {"id": "driver", "type": "circle", "center": [90, 90], "radius_mm": 4.5},
+                ],
+                "style": {"detail_level": 0.72, "line_spacing_mm": 2.5, "preferred_feed_mm_min": 1800},
+            }
+        )
     if "sine" in lower or "wave" in lower or "calibration" in lower:
         return DrawingSpec.model_validate(
             {
@@ -105,4 +135,3 @@ def cached_spec(prompt: str) -> DrawingSpec:
             "style": {"detail_level": 0.6, "line_spacing_mm": 3, "preferred_feed_mm_min": 1800},
         }
     )
-

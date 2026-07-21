@@ -26,6 +26,7 @@ h1 { margin: 0; font-size: clamp(28px, 4vw, 48px); letter-spacing: -.045em; line
 h2 { display: inline; margin: 0; font-size: 17px; letter-spacing: -.02em; }
 .system-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .badge, .result { border: 1px solid currentColor; border-radius: 999px; padding: 6px 9px; font: 700 10px/1 var(--mono); letter-spacing: .06em; }
+.recording-link { color: var(--blue); background: #e6f1f5; text-decoration: none; }
 .badge.safe, .result.pass { color: var(--safe); background: #e5f3eb; }
 .badge.locked, .result.fail { color: var(--danger); background: #fae8e5; }
 .badge.pending, .result.pending { color: var(--muted); background: #efeee8; }

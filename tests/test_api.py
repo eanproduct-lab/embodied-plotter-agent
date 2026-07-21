@@ -35,3 +35,13 @@ def test_api_rejects_extra_request_fields(service) -> None:
     with TestClient(create_app(service)) as client:
         response = client.post("/api/jobs", json={"prompt": "line", "shell": "whoami"})
         assert response.status_code == 422
+
+
+def test_recording_dashboard_and_camera_allowlist(service) -> None:
+    with TestClient(create_app(service)) as client:
+        page = client.get("/recording")
+        assert page.status_code == 200
+        assert "16:9 live recording dashboard" in page.text
+        cameras = client.get("/api/cameras/status").json()
+        assert {camera["name"] for camera in cameras["cameras"]} == {"canvas", "nozzle"}
+        assert client.get("/api/cameras/not-configured/snapshot.jpg").status_code == 404

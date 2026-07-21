@@ -12,6 +12,7 @@ machine:
   canvas_offset_x_mm: 0.0
   canvas_offset_y_mm: 0.0
   canvas_transform_calibrated: false
+  required_homed_axes: xyz
 motion:
   draw_feed_mm_min: 1800.0
   travel_feed_mm_min: 3000.0

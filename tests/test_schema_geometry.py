@@ -34,6 +34,7 @@ PRIMITIVES = [
     {"id": "blade", "type": "parametric_curve", "library_id": "mechanical_blade", "center": [90, 90], "scale_x_mm": 10, "scale_y_mm": 35, "turns": 1, "lobes": 5, "rotation_deg": 0},
     {"id": "lissajous", "type": "parametric_curve", "library_id": "lissajous", "center": [90, 90], "scale_x_mm": 25, "scale_y_mm": 20, "turns": 1, "lobes": 5, "rotation_deg": 0},
     {"id": "hypo", "type": "parametric_curve", "library_id": "hypotrochoid", "center": [90, 90], "scale_x_mm": 25, "scale_y_mm": 25, "turns": 1, "lobes": 5, "rotation_deg": 0},
+    {"id": "chladni", "type": "parametric_curve", "library_id": "chladni", "center": [90, 90], "scale_x_mm": 60, "scale_y_mm": 60, "turns": 3, "lobes": 5, "rotation_deg": 0},
     {"id": "radial", "type": "radial_repetition", "center": [90, 90], "count": 6, "start_angle_deg": 0, "prototype": {"id": "tick", "type": "line", "start": [90, 35], "end": [90, 50]}},
     {"id": "linear", "type": "linear_repetition", "count": 4, "offset_mm": [0, 20], "prototype": {"id": "row", "type": "line", "start": [30, 40], "end": [70, 40]}},
 ]
@@ -59,6 +60,16 @@ def test_schema_rejects_unknown_fields_and_duplicate_ids() -> None:
     payload["objects"].append(dict(payload["objects"][0]))
     with pytest.raises(ValidationError, match="unique"):
         DrawingSpec.model_validate(payload)
+
+
+def test_chladni_rejects_degenerate_or_fractional_modes() -> None:
+    primitive = dict(PRIMITIVES[13])
+    primitive["turns"] = 5
+    with pytest.raises(ValidationError, match="mode numbers must differ"):
+        spec_for(primitive)
+    primitive["turns"] = 2.5
+    with pytest.raises(ValidationError, match="integer mode"):
+        spec_for(primitive)
 
 
 def test_path_optimization_is_byte_for_byte_deterministic(flower_geometry) -> None:

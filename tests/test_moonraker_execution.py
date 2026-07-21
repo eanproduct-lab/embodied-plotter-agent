@@ -22,6 +22,8 @@ async def test_moonraker_client_with_mocked_server() -> None:
             result = {"klippy_state": "ready"}
         elif request.url.path == "/printer/info":
             result = {"state": "ready"}
+        elif request.url.path == "/printer/objects/query":
+            result = {"status": {"toolhead": {"homed_axes": "xyz"}}}
         elif request.url.path == "/server/files/list":
             result = {"files": []}
         else:
@@ -31,6 +33,7 @@ async def test_moonraker_client_with_mocked_server() -> None:
     client = MoonrakerClient("http://moonraker.test:7125", transport=httpx.MockTransport(handler))
     assert (await client.server_status())["klippy_state"] == "ready"
     assert (await client.printer_status())["state"] == "ready"
+    assert (await client.machine_status())["toolhead"]["homed_axes"] == "xyz"
     await client.file_list()
     await client.upload_content("safe.gcode", "G90\n")
     await client.print_start("safe.gcode")
@@ -42,6 +45,7 @@ async def test_moonraker_client_with_mocked_server() -> None:
     assert requests == [
         ("GET", "/server/info"),
         ("GET", "/printer/info"),
+        ("GET", "/printer/objects/query"),
         ("GET", "/server/files/list"),
         ("POST", "/server/files/upload"),
         ("POST", "/printer/print/start"),
@@ -73,6 +77,23 @@ async def test_physical_execution_is_locked_by_default(service) -> None:
     job = service.create_job(MECHANICAL_FLOWER_PROMPT, force_cached=True)
     service.approve(job.id, f"APPROVE {job.id}")
     with pytest.raises(PermissionError, match="PHYSICAL_EXECUTION_ENABLED"):
+        await service.execute(job.id, f"EXECUTE {job.id}", physical=True)
+
+
+@pytest.mark.asyncio
+async def test_physical_preflight_rejects_unhomed_axes(service, monkeypatch: pytest.MonkeyPatch) -> None:
+    class UnhomedMoonraker:
+        async def server_status(self): return {"klippy_state": "ready"}
+        async def printer_status(self): return {"state": "ready"}
+        async def machine_status(self): return {"toolhead": {"homed_axes": "x"}}
+
+    monkeypatch.setenv("PHYSICAL_EXECUTION_ENABLED", "true")
+    service.config["camera"]["source"] = "mjpeg"
+    service.config["plotter"]["machine"]["canvas_transform_calibrated"] = True
+    service.moonraker = UnhomedMoonraker()
+    job = service.create_job(MECHANICAL_FLOWER_PROMPT, force_cached=True)
+    service.approve(job.id, f"APPROVE {job.id}")
+    with pytest.raises(RuntimeError, match="axes not homed: yz"):
         await service.execute(job.id, f"EXECUTE {job.id}", physical=True)
 
 

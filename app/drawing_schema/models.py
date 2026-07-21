@@ -117,13 +117,23 @@ class SineWave(ObjectBase):
 
 class ParametricCurve(ObjectBase):
     type: Literal["parametric_curve"]
-    library_id: Literal["mechanical_blade", "lissajous", "hypotrochoid"]
+    library_id: Literal["mechanical_blade", "lissajous", "hypotrochoid", "chladni"]
     center: Point
     scale_x_mm: float = Field(gt=0, le=250)
     scale_y_mm: float = Field(gt=0, le=250)
     turns: float = Field(default=1, gt=0, le=100)
     lobes: int = Field(default=5, ge=2, le=50)
     rotation_deg: float = Field(default=0, ge=-3600, le=3600)
+
+    @model_validator(mode="after")
+    def validate_library_parameters(self) -> "ParametricCurve":
+        if self.library_id == "chladni":
+            second_mode = round(self.turns)
+            if abs(self.turns - second_mode) > 1e-9:
+                raise ValueError("chladni turns must be an integer mode number")
+            if second_mode == self.lobes:
+                raise ValueError("chladni mode numbers must differ")
+        return self
 
 
 PrimitiveObject = Annotated[
@@ -192,4 +202,3 @@ class DrawingSpec(StrictModel):
         if len(ids) != len(set(ids)):
             raise ValueError("object ids must be unique")
         return self
-

@@ -123,6 +123,9 @@ class VisionPipeline:
         return points, 0.98
 
     def _fallback_canvas(self, gray: np.ndarray) -> tuple[np.ndarray | None, float]:
+        paper = self._detect_bright_paper(gray)
+        if paper is not None:
+            return paper, 0.72
         _, binary = cv2.threshold(gray, 60, 255, cv2.THRESH_BINARY_INV)
         contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         centers = []
@@ -142,6 +145,47 @@ class VisionPipeline:
         bl = centers[int(np.argmin(diffs))]
         inset = 30.0
         return np.float32([(tl[0] + inset, tl[1] + inset), (tr[0] - inset, tr[1] + inset), (br[0] - inset, br[1] - inset), (bl[0] + inset, bl[1] - inset)]), 0.65
+
+    def _detect_bright_paper(self, gray: np.ndarray) -> np.ndarray | None:
+        blurred = cv2.GaussianBlur(gray, (7, 7), 0)
+        _, binary = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9))
+        binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel, iterations=2)
+        contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        frame_area = float(gray.shape[0] * gray.shape[1])
+        candidates: list[tuple[float, np.ndarray]] = []
+        for contour in contours:
+            area = float(cv2.contourArea(contour))
+            ratio = area / max(frame_area, 1.0)
+            if not 0.15 <= ratio <= 0.92:
+                continue
+            perimeter = cv2.arcLength(contour, True)
+            polygon = cv2.approxPolyDP(cv2.convexHull(contour), 0.025 * perimeter, True)
+            if len(polygon) != 4 or not cv2.isContourConvex(polygon):
+                continue
+            points = polygon.reshape(4, 2).astype(np.float32)
+            ordered = self._order_quad(points)
+            edge_lengths = [
+                float(np.linalg.norm(ordered[(index + 1) % 4] - ordered[index]))
+                for index in range(4)
+            ]
+            if min(edge_lengths) < min(gray.shape) * 0.2:
+                continue
+            candidates.append((area, ordered))
+        return max(candidates, key=lambda item: item[0])[1] if candidates else None
+
+    @staticmethod
+    def _order_quad(points: np.ndarray) -> np.ndarray:
+        sums = points[:, 0] + points[:, 1]
+        diffs = points[:, 0] - points[:, 1]
+        return np.float32(
+            [
+                points[int(np.argmin(sums))],
+                points[int(np.argmax(diffs))],
+                points[int(np.argmax(sums))],
+                points[int(np.argmin(diffs))],
+            ]
+        )
 
     def rectify(self, frame: np.ndarray, corners: np.ndarray) -> np.ndarray:
         target = np.float32([(0, 0), (self.width - 1, 0), (self.width - 1, self.height - 1), (0, self.height - 1)])

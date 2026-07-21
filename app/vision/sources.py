@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Protocol
 
 import cv2
+import httpx
 import numpy as np
 
 
@@ -30,6 +31,34 @@ class OpenCVFrameSource:
         self.capture.release()
 
 
+class HTTPSnapshotSource:
+    """Fetch independently encoded JPEG snapshots for deterministic analysis.
+
+    This avoids relying on platform-specific OpenCV MJPEG stream decoding while
+    the browser continues to receive the full-rate MJPEG viewing stream.
+    """
+
+    def __init__(self, url: str, timeout_s: float = 3.0, transport: httpx.BaseTransport | None = None) -> None:
+        if not url.startswith(("http://", "https://")):
+            raise ValueError("snapshot source must use http or https")
+        self.url = url
+        self.client = httpx.Client(timeout=timeout_s, transport=transport)
+
+    def read(self) -> np.ndarray:
+        try:
+            response = self.client.get(self.url)
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise RuntimeError(f"snapshot source {self.url!r} failed") from exc
+        frame = cv2.imdecode(np.frombuffer(response.content, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if frame is None:
+            raise RuntimeError(f"snapshot source {self.url!r} returned invalid image data")
+        return frame
+
+    def close(self) -> None:
+        self.client.close()
+
+
 class ImageSequenceSource:
     def __init__(self, paths: list[str | Path], loop: bool = False) -> None:
         if not paths:
@@ -52,4 +81,3 @@ class ImageSequenceSource:
 
     def close(self) -> None:
         return None
-

@@ -18,7 +18,7 @@ from app.path_planner import OptimizedPaths, optimize_paths
 from app.reports import ExecutionReport, ReportGenerator, RunStore
 from app.safety import SafetyValidator, ValidationReport
 from app.simulator import SimulationResult, build_simulation, render_svg
-from app.vision import OpenCVFrameSource, SyntheticCamera, VisionPipeline, VisionResult
+from app.vision import FrameSource, HTTPSnapshotSource, OpenCVFrameSource, SyntheticCamera, VisionPipeline, VisionResult
 from app.vision.pipeline import encode_jpeg
 
 
@@ -198,6 +198,12 @@ class PlotterService:
         klippy_ready = server_status.get("klippy_state") == "ready" and printer_status.get("state") == "ready"
 
         if physical:
+            machine_status = await execution_moonraker.machine_status()
+            homed_axes = set(str(machine_status.get("toolhead", {}).get("homed_axes", "")).lower())
+            required_axes = set(str(self.config["plotter"]["machine"].get("required_homed_axes", "xyz")).lower())
+            missing_axes = "".join(sorted(required_axes - homed_axes))
+            if missing_axes:
+                raise RuntimeError(f"physical preflight refused start: axes not homed: {missing_axes}")
             source = self._open_live_source()
             try:
                 background = await asyncio.to_thread(source.read)
@@ -288,9 +294,14 @@ class PlotterService:
     def _execution_client(self, job: JobRecord) -> MoonrakerClient | SimulatedMoonraker:
         return self.moonraker if job.mode == "physical" else self.simulation_moonraker
 
-    def _open_live_source(self) -> OpenCVFrameSource:
+    def _open_live_source(self) -> FrameSource:
         camera = self.config["camera"]
         source_type = str(camera.get("source", "live"))
+        if source_type == "snapshot":
+            url = str(camera.get("snapshot_url") or camera.get("display_cameras", {}).get("canvas", {}).get("snapshot_url") or "")
+            if not url:
+                raise RuntimeError("snapshot camera source requires snapshot_url")
+            return HTTPSnapshotSource(url)
         if source_type == "live":
             device = str(camera.get("device", "/dev/video0"))
             value: int | str = int(device) if device.isdigit() else device

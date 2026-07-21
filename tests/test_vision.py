@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import cv2
+import httpx
 import numpy as np
 
-from app.vision import SyntheticCamera, VisionPipeline
+from app.vision import HTTPSnapshotSource, SyntheticCamera, VisionPipeline
 
 
 def test_synthetic_aruco_detection_and_perspective_correction(config: dict) -> None:
@@ -29,6 +30,33 @@ def test_planned_vs_observed_comparison(config: dict, flower_spec, flower_optimi
     assert result.metrics.possible_missing_segments == 0
     assert not result.metrics.out_of_bounds_detected
     assert "not metrology-grade" in result.metrics.estimate_notice
+
+
+def test_bright_paper_quadrilateral_fallback(config: dict) -> None:
+    frame = np.full((480, 720, 3), (70, 80, 85), dtype=np.uint8)
+    expected = np.float32([[120, 70], [610, 92], [585, 420], [95, 395]])
+    cv2.fillConvexPoly(frame, expected.astype(np.int32), (235, 238, 232))
+    cv2.circle(frame, (150, 105), 14, (45, 45, 45), -1)
+    pipeline = VisionPipeline(config["camera"])
+    corners, confidence = pipeline.detect_canvas(frame)
+    assert corners is not None and confidence == 0.72
+    assert np.max(np.abs(corners - expected)) < 12
+
+
+def test_http_snapshot_source_decodes_jpeg() -> None:
+    expected = np.full((32, 48, 3), (25, 100, 220), dtype=np.uint8)
+    ok, encoded = cv2.imencode(".jpg", expected)
+    assert ok
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "http://camera.test/snapshot.jpg"
+        return httpx.Response(200, content=encoded.tobytes(), headers={"Content-Type": "image/jpeg"})
+
+    source = HTTPSnapshotSource("http://camera.test/snapshot.jpg", transport=httpx.MockTransport(handler))
+    frame = source.read()
+    source.close()
+    assert frame.shape == expected.shape
+    assert abs(float(frame.mean()) - float(expected.mean())) < 3
 
 
 def test_missing_lines_deviation_and_out_of_bounds_are_estimated(config: dict, flower_spec, flower_optimized) -> None:

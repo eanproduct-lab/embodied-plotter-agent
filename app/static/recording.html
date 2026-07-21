@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="16:9 live recording dashboard for Embodied Plotter Agent">
+  <title>Embodied Plotter Agent / Recording View</title>
+  <link rel="stylesheet" href="/static/recording.css">
+  <script defer src="/static/recording.js"></script>
+</head>
+<body>
+  <header class="record-header">
+    <div class="brand">
+      <span class="mark">EPA</span>
+      <div><p>OPENAI BUILD WEEK / PHYSICAL AI</p><h1>Embodied Plotter Agent</h1></div>
+    </div>
+    <div class="pipeline" aria-label="Agent pipeline">
+      <span class="active">Intent</span><i></i><span>GPT-5.6</span><i></i><span>Geometry</span><i></i><span>Safety</span><i></i><span>Klipper</span><i></i><span>Vision</span>
+    </div>
+    <div class="status-strip">
+      <span id="model-badge" class="status neutral">MODEL —</span>
+      <span id="safety-badge" class="status neutral">SAFETY WAITING</span>
+      <span id="klipper-badge" class="status neutral">KLIPPER —</span>
+      <span id="physical-badge" class="status danger">PHYSICAL LOCKED</span>
+    </div>
+  </header>
+
+  <main class="record-grid">
+    <section class="card camera-card canvas-card">
+      <div class="card-label"><span>01 / CANVAS CAMERA</span><b id="canvas-live">CONNECTING</b></div>
+      <div class="media-stage">
+        <img id="canvas-stream" src="/api/cameras/canvas/stream" alt="Live canvas camera">
+        <div class="camera-offline">Canvas stream unavailable</div>
+      </div>
+      <div class="camera-caption"><span>Full drawing region</span><span>Local stream · not sent frame-by-frame to GPT</span></div>
+    </section>
+
+    <section class="card preview-card">
+      <div class="card-label"><span>02 / PLANNED VECTOR</span><b id="preview-state">WAITING</b></div>
+      <div id="record-svg" class="preview-stage">
+        <div class="empty-state"><b>STRICT SPEC → SVG</b><span>Generate a plan to preview deterministic geometry</span></div>
+      </div>
+      <div class="metric-ribbon">
+        <div><span>PATH</span><b id="path-value">—</b></div>
+        <div><span>SEGMENTS</span><b id="segments-value">—</b></div>
+        <div><span>ESTIMATE</span><b id="duration-value">—</b></div>
+      </div>
+    </section>
+
+    <section class="card camera-card nozzle-card">
+      <div class="card-label"><span>03 / NOZZLE CAMERA</span><b id="nozzle-live">CONNECTING</b></div>
+      <div class="media-stage nozzle-stage">
+        <img id="nozzle-stream" src="/api/cameras/nozzle/stream" alt="Live nozzle camera">
+        <div class="camera-offline">Nozzle stream unavailable</div>
+      </div>
+      <div class="camera-caption"><span>Toolhead detail</span><span>MJPEG via Orange Pi</span></div>
+    </section>
+
+    <section class="card intent-card">
+      <div class="card-label"><span>04 / INTENT + STRICT SPEC</span><b id="planner-kind">AWAITING PROMPT</b></div>
+      <label for="record-prompt">Natural-language drawing request</label>
+      <textarea id="record-prompt" rows="3">Draw an idealized Chladni acoustic standing-wave field in mode 12 by 5, with crisp symmetric nodal curves and a square plate boundary, fitting inside a 180 by 180 millimeter canvas.</textarea>
+      <div class="intent-actions">
+        <button id="generate-record" class="primary">Generate validated plan</button>
+        <a href="/" class="subtle">Full planning UI</a>
+      </div>
+      <dl class="spec-summary">
+        <div><dt>Title</dt><dd id="spec-title">—</dd></div>
+        <div><dt>Canvas</dt><dd id="spec-canvas">—</dd></div>
+        <div><dt>Primitive</dt><dd id="spec-primitive">—</dd></div>
+        <div><dt>G-code</dt><dd id="gcode-status">—</dd></div>
+      </dl>
+    </section>
+
+    <section class="card telemetry-card">
+      <div class="card-label"><span>05 / OBSERVED VS PLANNED</span><b>ESTIMATES</b></div>
+      <div class="observation-grid">
+        <div class="overlay-stage"><img id="observation-overlay" alt="Planned versus observed overlay"><span>BLUE planned / GREEN observed</span></div>
+        <div class="vision-values">
+          <div><span>PROGRESS</span><b id="vision-progress-record">0%</b></div>
+          <div><span>COVERAGE</span><b id="vision-coverage-record">0%</b></div>
+          <div><span>MEAN DEVIATION</span><b id="vision-deviation-record">—</b></div>
+          <div><span>MISSING</span><b id="vision-missing-record">—</b></div>
+          <div><span>OUT OF BOUNDS</span><b id="vision-bounds-record">NO</b></div>
+          <div><span>CONFIDENCE</span><b id="vision-confidence-record">—</b></div>
+        </div>
+      </div>
+      <p class="estimate-note">Computer-vision values are deterministic estimates, not metrology-grade measurements.</p>
+    </section>
+  </main>
+
+  <footer class="control-deck">
+    <div class="job-state"><span>JOB</span><b id="job-id">not created</b><em id="job-status">waiting for intent</em></div>
+    <div class="approval-box">
+      <label for="confirmation">Exact human confirmation</label>
+      <input id="confirmation" autocomplete="off" placeholder="Create a job first" disabled>
+    </div>
+    <button id="approve-record" disabled>Approve exact plan</button>
+    <button id="simulate-record" class="safe-button" disabled>Run simulation</button>
+    <button id="physical-record" class="physical-button" disabled>Physical locked</button>
+    <button id="pause-record" class="icon-button" disabled>Pause</button>
+    <button id="cancel-record" class="icon-button danger-text" disabled>Cancel</button>
+    <div class="footer-note"><b>MODEL OUTPUT</b><span>strict schema only</span></div>
+    <div id="record-toast" class="record-toast hidden" role="alert"></div>
+  </footer>
+</body>
+</html>

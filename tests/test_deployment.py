@@ -35,6 +35,8 @@ def test_deployment_configuration_and_units_are_safe() -> None:
         assert "User=@USER@" in content and "Group=@GROUP@" in content
         assert "NoNewPrivileges=true" in content
         assert "PHYSICAL_EXECUTION_ENABLED=true" not in content
+        if path.name == "plotter-agent.service":
+            assert "TimeoutStopSec=15" in content and "KillMode=mixed" in content
 
 
 def test_deployment_scripts_default_to_dry_run_and_contain_no_credentials() -> None:

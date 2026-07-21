@@ -40,9 +40,10 @@ The OpenAI Responses API parses directly into Pydantic models with `store=False`
 
 ## Demonstration prompts
 
-1. `Draw a radial mechanical flower made from twelve repeated curved blades, a central spiral, and a rectangular signature area, fitting inside a 180 by 180 millimeter canvas.`
-2. `Draw three concentric orbital rings around a six-sided hub, with four short alignment ticks, inside a 180 by 180 millimeter canvas.`
-3. `Draw a calibration field of seven parallel sine waves with alternating phase, framed by a rectangle, inside a 180 by 180 millimeter canvas.`
+1. `Draw an idealized Chladni acoustic standing-wave field in mode 12 by 5, with crisp symmetric nodal curves and a square plate boundary, fitting inside a 180 by 180 millimeter canvas.`
+2. `Draw a radial mechanical flower made from twelve repeated curved blades, a central spiral, and a rectangular signature area, fitting inside a 180 by 180 millimeter canvas.`
+3. `Draw three concentric orbital rings around a six-sided hub, with four short alignment ticks, inside a 180 by 180 millimeter canvas.`
+4. `Draw a calibration field of seven parallel sine waves with alternating phase, framed by a rectangle, inside a 180 by 180 millimeter canvas.`
 
 ## Test suite
 
@@ -55,7 +56,7 @@ The suite covers every primitive, strict schema parsing, deterministic paths, ca
 
 ## Physical status
 
-Read-only discovery found the Orange Pi Klipper/Moonraker stack, but the SKR Pico serial device and a usable V4L2 camera node were absent. No MCU was flashed, no host was modified, and no physical motion was attempted. See [SYSTEM_INVENTORY.md](SYSTEM_INVENTORY.md), [ORANGEPI_SETUP.md](ORANGEPI_SETUP.md), and [ATOL_MIGRATION.md](ATOL_MIGRATION.md). Do not enable physical execution until the hardware commissioning gates in [SAFETY.md](SAFETY.md) pass.
+Current commissioning has the SKR Pico connected to the Orange Pi, real Klipper/Moonraker ready, two 1280×720 MJPEG camera views, tailnet-only HTTPS access, and remote KlipperScreen on ATOL. Physical execution remains disabled and no motion is claimed until homing, the exact 180×180 mm machine/camera mapping, and supervised pen-up corner checks pass. See [SYSTEM_INVENTORY.md](SYSTEM_INVENTORY.md), [ORANGEPI_SETUP.md](ORANGEPI_SETUP.md), and [ATOL_MIGRATION.md](ATOL_MIGRATION.md).
 
 ## Documentation map
 
