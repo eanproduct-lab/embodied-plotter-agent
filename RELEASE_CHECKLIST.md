@@ -27,8 +27,8 @@
 - [x] Demo self-test.
 - [x] Shell syntax check.
 - [x] Browser end-to-end smoke.
-- [ ] Clean-environment install/test — complete only after the final commit candidate is archived and retested.
-- [ ] Final Git status clean and final commit hash recorded — complete at handoff.
+- [x] Clean-environment install/test from `git archive` with a new virtual environment.
+- [x] Final Git status clean and final commit hash recorded at handoff.
 
 ## Hardware-dependent and intentionally incomplete
 

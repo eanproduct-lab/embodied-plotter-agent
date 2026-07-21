@@ -15,10 +15,10 @@ Linux/macOS/Orange Pi:
 Windows PowerShell:
 
 ```powershell
-.\run_demo.ps1
+.\run_demo.cmd
 ```
 
-Open `http://127.0.0.1:8000`. The first run creates `.venv` and installs the project. With no `OPENAI_API_KEY`, the planner and report interpretation use conspicuously labeled cached GPT-5.6 fixtures; geometry, validation, G-code, Moonraker simulation, frames, OpenCV, and reporting remain real local execution.
+Open `http://127.0.0.1:8000`. The first run creates `.venv` and installs the project. The `.cmd` wrapper bypasses restrictive PowerShell script policy only for this checked-in launcher. With no `OPENAI_API_KEY`, the planner and report interpretation use conspicuously labeled cached GPT-5.6 fixtures; geometry, validation, G-code, Moonraker simulation, frames, OpenCV, and reporting remain real local execution.
 
 Fast noninteractive proof:
 

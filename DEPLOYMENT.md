@@ -10,7 +10,7 @@ cd embodied-plotter-agent
 ./run_demo.sh
 ```
 
-Open port 8000 locally. Use `.\run_demo.ps1` on Windows. `PHYSICAL_EXECUTION_ENABLED=false` is forced by both launchers.
+Open port 8000 locally. Use `.\run_demo.cmd` on Windows. `PHYSICAL_EXECUTION_ENABLED=false` is forced by both launchers.
 
 ## Orange Pi application
 
