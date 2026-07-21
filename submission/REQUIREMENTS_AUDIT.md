@@ -10,6 +10,8 @@ Authoritative sources:
 
 ## Required
 
+- [ ] Entrant personally confirms legal-age, eligible-country, sanctions, employment, and conflict-of-interest requirements in the official rules.
+- [ ] Any team members are added in Devpost and have accepted before the deadline, or the project is submitted as an individual entry.
 - [x] Working project using Codex and GPT-5.6.
 - [x] One selected track: Apps for Your Life.
 - [x] English project description explaining features and functionality.
