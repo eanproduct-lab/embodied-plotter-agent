@@ -23,10 +23,11 @@ class ExecutionReport(BaseModel):
     started_at: str | None
     completed_at: str
     limitations: list[str]
+    agent_interpretation: dict[str, Any]
 
 
 class ReportGenerator:
-    def generate(self, job: Any, mode: str) -> ExecutionReport:
+    def generate(self, job: Any, mode: str, agent_interpretation: dict[str, Any]) -> ExecutionReport:
         metrics = job.vision.metrics if job.vision else None
         comparison = {
             "planned_path_coverage_estimate": metrics.planned_path_coverage if metrics else None,
@@ -74,6 +75,7 @@ class ReportGenerator:
                 "Vision values are estimates and are not metrology-grade.",
                 "A valid structured model output cannot bypass deterministic safety validation.",
             ],
+            agent_interpretation=agent_interpretation,
         )
 
     @staticmethod
@@ -99,6 +101,17 @@ class ReportGenerator:
                     f"- Estimated camera confidence: {observed.camera_confidence:.1%}",
                 ]
             )
+        interpretation = report.agent_interpretation.get("interpretation", {})
+        if interpretation:
+            lines.extend(
+                [
+                    "",
+                    "## Structured agent interpretation",
+                    "",
+                    str(interpretation.get("summary", "")),
+                    "",
+                    f"Recommended action: `{interpretation.get('recommended_action', 'inspect_result')}`",
+                ]
+            )
         lines.extend(["", "## Limitations", ""] + [f"- {item}" for item in report.limitations])
         return "\n".join(lines) + "\n"
-

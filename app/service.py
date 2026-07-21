@@ -97,8 +97,25 @@ class PlotterService:
         return SAMPLE_PROMPTS
 
     def create_job(self, prompt: str, force_cached: bool | None = None) -> JobRecord:
-        job_id = uuid.uuid4().hex[:12]
         plan = self.planner.plan(prompt, force_cached=force_cached)
+        return self._build_job(prompt, plan)
+
+    def repair_job(self, job_id: str, force_cached: bool | None = None) -> JobRecord:
+        rejected = self.get_job(job_id)
+        if rejected.status != "rejected":
+            raise ValueError("only a deterministically rejected job can be repaired")
+        issues = [issue.model_dump() for issue in rejected.validation.issues if issue.severity == "error"]
+        plan = self.planner.repair(
+            rejected.prompt,
+            rejected.plan.spec,
+            issues,
+            rejected.plan.response_id,
+            force_cached=force_cached,
+        )
+        return self._build_job(rejected.prompt, plan)
+
+    def _build_job(self, prompt: str, plan: PlanResult) -> JobRecord:
+        job_id = uuid.uuid4().hex[:12]
         geometry = self.geometry_engine.generate(plan.spec)
         plotter = self.config["plotter"]
         optimized = optimize_paths(
@@ -330,7 +347,20 @@ class PlotterService:
         self.store.save_json(job.id, "job.json", job.public(include_gcode=False))
 
     def _finalize(self, job: JobRecord) -> None:
-        job.report = self.report_generator.generate(job, job.mode)
+        planned = {
+            "objects": len(job.plan.spec.objects),
+            "paths": len(job.optimized.paths),
+            "segments": job.optimized.segment_count,
+            "drawing_length_mm": round(job.optimized.drawing_length_mm, 3),
+            "estimated_duration_s": job.validation.estimated_duration_s,
+        }
+        observations = job.vision.metrics.model_dump(mode="json") if job.vision else None
+        try:
+            interpretation = self.planner.interpret_observations(planned, observations, force_cached=job.plan.cached)
+        except Exception as exc:
+            interpretation = self.planner.interpret_observations(planned, observations, force_cached=True)
+            interpretation.cache_label = f"FALLBACK CACHED OBSERVATION INTERPRETATION after {type(exc).__name__}"
+        job.report = self.report_generator.generate(job, job.mode, interpretation.model_dump(mode="json"))
         self.store.save_json(job.id, "report.json", job.report.model_dump(mode="json"))
         self.store.save_text(job.id, "report.md", self.report_generator.to_markdown(job.report))
 

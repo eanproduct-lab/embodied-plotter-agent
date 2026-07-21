@@ -1,0 +1,37 @@
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from app.agent.cached import MECHANICAL_FLOWER_PROMPT
+from app.api.main import create_app
+
+
+def test_complete_api_demo_flow(service) -> None:
+    with TestClient(create_app(service)) as client:
+        assert client.get("/health").json()["physical_execution_enabled"] is False
+        assert len(client.get("/api/sample-prompts").json()["prompts"]) >= 3
+        assert client.get("/api/drawing-schema").status_code == 200
+        created = client.post("/api/jobs", json={"prompt": MECHANICAL_FLOWER_PROMPT, "force_cached": True})
+        assert created.status_code == 200
+        job = created.json()
+        job_id = job["id"]
+        assert job["validation"]["valid"] and job["gcode_validation"]["valid"]
+        assert client.post(f"/api/jobs/{job_id}/approve", json={"confirmation": "wrong"}).status_code == 409
+        assert client.post(f"/api/jobs/{job_id}/approve", json={"confirmation": f"APPROVE {job_id}"}).status_code == 200
+        executed = client.post(
+            f"/api/jobs/{job_id}/execute",
+            json={"confirmation": f"EXECUTE {job_id}", "physical": False},
+        )
+        assert executed.status_code == 200 and executed.json()["status"] == "completed"
+        assert client.get(f"/api/jobs/{job_id}/camera.jpg").headers["content-type"] == "image/jpeg"
+        assert client.get(f"/api/jobs/{job_id}/overlay.jpg").headers["content-type"] == "image/jpeg"
+        report = client.get(f"/api/jobs/{job_id}/report.json")
+        assert report.status_code == 200
+        assert report.json()["observed"]["estimate_notice"].startswith("Computer-vision estimates")
+        assert client.get(f"/api/jobs/{job_id}/report.md").status_code == 200
+
+
+def test_api_rejects_extra_request_fields(service) -> None:
+    with TestClient(create_app(service)) as client:
+        response = client.post("/api/jobs", json={"prompt": "line", "shell": "whoami"})
+        assert response.status_code == 422

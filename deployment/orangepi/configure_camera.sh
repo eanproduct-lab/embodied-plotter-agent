@@ -62,6 +62,7 @@ if [ "$CONFIGURE_CROWSNEST" = true ]; then
   fi
   [ -f "$crowsnest_config" ] || { echo "crowsnest config not detected; application config was updated only" >&2; exit 1; }
   cp -a "$crowsnest_config" "$BACKUP/files/crowsnest.conf"
+  printf '%s\n' "$crowsnest_config" > "$BACKUP/inventory/crowsnest-config-path.txt"
   cat > "$crowsnest_config" <<EOF
 [crowsnest]
 log_level: verbose

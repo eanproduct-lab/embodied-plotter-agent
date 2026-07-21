@@ -104,6 +104,15 @@ def create_app(service: PlotterService | None = None) -> FastAPI:
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    @api.post("/api/jobs/{job_id}/repair")
+    async def repair(job_id: str, request: Request, force_cached: bool | None = Body(default=None, embed=True)) -> dict:
+        try:
+            return get_service(request).repair_job(job_id, force_cached).public()
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
     @api.post("/api/jobs/{job_id}/approve")
     async def approve(job_id: str, payload: ConfirmationRequest, request: Request) -> dict:
         try:

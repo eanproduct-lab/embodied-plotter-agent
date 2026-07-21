@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+import httpx
+import pytest
+from datetime import datetime, timezone
+
+from app.agent.cached import MECHANICAL_FLOWER_PROMPT
+from app.execution import ExecutionSupervisor
+from app.moonraker import MoonrakerClient, SimulatedMoonraker
+from app.vision.pipeline import VisionMetrics
+
+
+@pytest.mark.asyncio
+async def test_moonraker_client_with_mocked_server() -> None:
+    requests: list[tuple[str, str]] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        requests.append((request.method, request.url.path))
+        if request.url.path == "/server/info":
+            result = {"klippy_state": "ready"}
+        elif request.url.path == "/printer/info":
+            result = {"state": "ready"}
+        elif request.url.path == "/server/files/list":
+            result = {"files": []}
+        else:
+            result = {"ok": True}
+        return httpx.Response(200, json={"result": result})
+
+    client = MoonrakerClient("http://moonraker.test:7125", transport=httpx.MockTransport(handler))
+    assert (await client.server_status())["klippy_state"] == "ready"
+    assert (await client.printer_status())["state"] == "ready"
+    await client.file_list()
+    await client.upload_content("safe.gcode", "G90\n")
+    await client.print_start("safe.gcode")
+    await client.pause()
+    await client.resume()
+    await client.cancel()
+    await client.emergency_stop()
+    await client.close()
+    assert requests == [
+        ("GET", "/server/info"),
+        ("GET", "/printer/info"),
+        ("GET", "/server/files/list"),
+        ("POST", "/server/files/upload"),
+        ("POST", "/printer/print/start"),
+        ("POST", "/printer/print/pause"),
+        ("POST", "/printer/print/resume"),
+        ("POST", "/printer/print/cancel"),
+        ("POST", "/printer/emergency_stop"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_simulated_execution_requires_approval_and_produces_report(service) -> None:
+    job = service.create_job(MECHANICAL_FLOWER_PROMPT, force_cached=True)
+    with pytest.raises(ValueError, match="approved"):
+        await service.execute(job.id, f"EXECUTE {job.id}")
+    service.approve(job.id, f"APPROVE {job.id}")
+    finished = await service.execute(job.id, f"EXECUTE {job.id}")
+    assert finished.status == "completed"
+    assert isinstance(service.moonraker, SimulatedMoonraker)
+    assert finished.gcode.filename in service.moonraker.files
+    assert finished.report is not None
+    assert finished.report.agent_interpretation["cached"] is True
+    assert finished.report.agent_interpretation["interpretation"]["recommended_action"] == "accept_report"
+    assert (service.store.run_dir(job.id) / "report.md").is_file()
+
+
+@pytest.mark.asyncio
+async def test_physical_execution_is_locked_by_default(service) -> None:
+    job = service.create_job(MECHANICAL_FLOWER_PROMPT, force_cached=True)
+    service.approve(job.id, f"APPROVE {job.id}")
+    with pytest.raises(PermissionError, match="PHYSICAL_EXECUTION_ENABLED"):
+        await service.execute(job.id, f"EXECUTE {job.id}", physical=True)
+
+
+def test_supervisor_fails_closed_on_camera_or_moonraker_loss(config: dict) -> None:
+    supervisor = ExecutionSupervisor(config["safety"])
+    healthy = VisionMetrics(
+        canvas_detected=True,
+        execution_progress=0.5,
+        planned_path_coverage=0.5,
+        mean_path_deviation_mm=1.0,
+        out_of_bounds_detected=False,
+        possible_missing_segments=0,
+        camera_confidence=0.9,
+        observed_at=datetime.now(timezone.utc).isoformat(),
+    )
+    assert supervisor.preflight(True, True, False, False, healthy, True).action == "do_not_start"
+    assert supervisor.evaluate(None, True, True).action == "pause"
+    assert supervisor.evaluate(healthy, False, True).action == "pause"
+    unsafe = healthy.model_copy(update={"out_of_bounds_detected": True})
+    assert supervisor.evaluate(unsafe, True, True).action == "cancel"

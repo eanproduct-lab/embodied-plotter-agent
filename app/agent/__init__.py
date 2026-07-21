@@ -1,4 +1,3 @@
-from .planner import DrawingPlanner, PlanResult
+from .planner import DrawingPlanner, ObservationInterpretation, ObservationInterpretationResult, PlanResult
 
-__all__ = ["DrawingPlanner", "PlanResult"]
-
+__all__ = ["DrawingPlanner", "ObservationInterpretation", "ObservationInterpretationResult", "PlanResult"]
