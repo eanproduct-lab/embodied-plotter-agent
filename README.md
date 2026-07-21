@@ -4,6 +4,8 @@ Natural-language intent becomes a strict `DrawingSpec`, deterministic vector geo
 
 The model never emits raw G-code or controls the MCU. Simulation is the default. Physical execution requires all deterministic gates, `PHYSICAL_EXECUTION_ENABLED=true`, an exact per-job approval phrase, an exact execution phrase, ready Moonraker/Klipper, a non-synthetic camera, and a calibrated canvas transform.
 
+Demo video: [Embodied Plotter Agent — GPT-5.6 Plans, Klipper Draws, OpenCV Verifies](https://youtu.be/yBjaAJ7vcw0)
+
 ## Judge demo
 
 Linux/macOS/Orange Pi:
@@ -76,7 +78,7 @@ The suite covers every primitive, strict schema parsing, deterministic paths, ca
 
 ## Physical status
 
-Current commissioning has the SKR Pico connected to the Orange Pi, real Klipper/Moonraker ready, two 1280 × 720 MJPEG camera views, tailnet-only HTTPS access, and remote KlipperScreen on ATOL. Homing and a supervised pen-up center-and-corner traversal passed on July 21, 2026. The calibrated logical-canvas transform swaps and inverts the machine axes; generated G-code is revalidated after transformation. Physical execution is enabled only on the commissioned private host and still requires job-specific approval. A complete pen-down artwork and physical fault scenarios are not claimed until recorded and verified. See [SYSTEM_INVENTORY.md](SYSTEM_INVENTORY.md), [ORANGEPI_SETUP.md](ORANGEPI_SETUP.md), and [ATOL_MIGRATION.md](ATOL_MIGRATION.md).
+Current commissioning has the SKR Pico connected to the Orange Pi, real Klipper/Moonraker ready, two 1280 × 720 MJPEG camera views, tailnet-only HTTPS access, and remote KlipperScreen on ATOL. Homing, a supervised pen-up center-and-corner traversal, and a complete pen-down artwork passed on July 21, 2026; the physical run is shown in the public demo video above. The calibrated logical-canvas transform swaps and inverts the machine axes; generated G-code is revalidated after transformation. Physical execution is enabled only on the commissioned private host and still requires job-specific approval. Physical fault-injection scenarios are not claimed. See [SYSTEM_INVENTORY.md](SYSTEM_INVENTORY.md), [ORANGEPI_SETUP.md](ORANGEPI_SETUP.md), and [ATOL_MIGRATION.md](ATOL_MIGRATION.md).
 
 ## Documentation map
 

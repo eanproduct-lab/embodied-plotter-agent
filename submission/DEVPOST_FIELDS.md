@@ -59,7 +59,7 @@ Improve calibrated ArUco accuracy, add controlled recovery from temporary camera
 
 ## Links to insert
 
-- Public YouTube video: `[PENDING]`
+- Public YouTube video: `https://youtu.be/yBjaAJ7vcw0`
 - Repository: `https://github.com/eanproduct-lab/embodied-plotter-agent`
 - Primary Codex Session ID: `019f83a5-1148-7403-8594-b0ba947b0bdb`
 

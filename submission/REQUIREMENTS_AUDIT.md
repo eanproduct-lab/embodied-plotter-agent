@@ -25,7 +25,7 @@ Authoritative sources:
 - [x] Final video visibly demonstrates the working product.
 - [x] Final video has English audio covering the project, Codex, and GPT-5.6.
 - [ ] Final video contains no unlicensed music, third-party marks, or private information.
-- [ ] Video uploaded as Public on YouTube and checked signed out.
+- [ ] Video URL resolves and plays at `https://youtu.be/yBjaAJ7vcw0`; owner must still verify the **Public** visibility setting or test signed out.
 - [x] Public repository URL inserted: `https://github.com/eanproduct-lab/embodied-plotter-agent`.
 - [x] Private-repository judge access is not required because the repository is public.
 - [x] Primary Codex Session ID copied from `/status` and inserted: `019f83a5-1148-7403-8594-b0ba947b0bdb`.

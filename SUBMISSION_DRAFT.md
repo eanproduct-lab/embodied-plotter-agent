@@ -52,6 +52,6 @@ Open `http://127.0.0.1:8000`. Choose a sample prompt, generate the plan, inspect
 
 ## Required submission fields still to insert
 
-- Public YouTube URL: `[PENDING FINAL VIDEO]`
+- Public YouTube URL: `https://youtu.be/yBjaAJ7vcw0`
 - Repository URL: `https://github.com/eanproduct-lab/embodied-plotter-agent`
 - Primary `/feedback` Codex Session ID: `019f83a5-1148-7403-8594-b0ba947b0bdb`
