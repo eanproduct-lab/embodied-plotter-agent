@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Natural-language planning with deterministic Klipper plotter safety">
+  <title>Embodied Plotter Agent</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">OPENAI BUILD WEEK / PHYSICAL AI</p>
+      <h1>Embodied Plotter Agent</h1>
+    </div>
+    <div class="system-badges" aria-label="System status">
+      <span class="badge safe">SIMULATION DEFAULT</span>
+      <span class="badge locked">PHYSICAL LOCKED</span>
+      <span id="moonraker-badge" class="badge pending">MOONRAKER …</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero-grid">
+      <article class="panel prompt-panel">
+        <div class="panel-heading">
+          <div><span class="step">01</span><h2>Drawing intent</h2></div>
+          <span class="micro">GPT-5.6 → strict schema</span>
+        </div>
+        <label for="prompt">Describe the drawing</label>
+        <textarea id="prompt" rows="5">Draw a radial mechanical flower made from twelve repeated curved blades, a central spiral, and a rectangular signature area, fitting inside a 180 by 180 millimeter canvas.</textarea>
+        <div id="sample-prompts" class="sample-prompts" aria-label="Sample prompts"></div>
+        <button id="plan-button" class="primary">Generate validated plan</button>
+        <p id="planner-label" class="notice hidden" role="status"></p>
+      </article>
+
+      <aside class="panel system-panel">
+        <div class="panel-heading">
+          <div><span class="step">SYS</span><h2>Execution boundary</h2></div>
+        </div>
+        <dl class="system-list">
+          <div><dt>Klipper</dt><dd id="klipper-state">Checking…</dd></div>
+          <div><dt>Moonraker</dt><dd id="moonraker-state">Checking…</dd></div>
+          <div><dt>Agent host</dt><dd>Orange Pi 5B target</dd></div>
+          <div><dt>MCU command source</dt><dd>Validated G-code only</dd></div>
+          <div><dt>Camera analytics</dt><dd>Local OpenCV / 5 FPS target</dd></div>
+        </dl>
+        <p class="boundary-note">The model never controls motors, emits raw G-code, or bypasses safety validation.</p>
+      </aside>
+    </section>
+
+    <section id="workspace" class="workspace hidden">
+      <nav class="flow-rail" aria-label="Demo stages">
+        <span data-stage="plan">Plan</span><i></i>
+        <span data-stage="geometry">Geometry</span><i></i>
+        <span data-stage="validate">Validate</span><i></i>
+        <span data-stage="simulate">Simulate</span><i></i>
+        <span data-stage="execute">Execute</span><i></i>
+        <span data-stage="observe">Observe</span><i></i>
+        <span data-stage="report">Report</span>
+      </nav>
+
+      <div class="work-grid">
+        <article class="panel preview-panel">
+          <div class="panel-heading">
+            <div><span class="step">02</span><h2>Deterministic preview</h2></div>
+            <button id="replay-button" class="ghost" disabled>Replay path</button>
+          </div>
+          <div id="svg-preview" class="svg-preview" aria-label="SVG drawing preview"></div>
+          <div class="metrics-row">
+            <div><small>Path</small><strong id="path-length">—</strong></div>
+            <div><small>Segments</small><strong id="segments">—</strong></div>
+            <div><small>Estimate</small><strong id="duration">—</strong></div>
+          </div>
+        </article>
+
+        <article class="panel validation-panel">
+          <div class="panel-heading">
+            <div><span class="step">03</span><h2>Safety gate</h2></div>
+            <span id="validation-badge" class="result pending">NOT RUN</span>
+          </div>
+          <ul id="safety-issues" class="issue-list"></ul>
+          <div class="gate-facts">
+            <p><span>Canvas bounds</span><b id="bounds-result">—</b></p>
+            <p><span>G-code whitelist</span><b id="gcode-result">—</b></p>
+            <p><span>Pen sequencing</span><b id="pen-result">—</b></p>
+            <p><span>Physical execution</span><b>disabled by default</b></p>
+          </div>
+        </article>
+      </div>
+
+      <div class="tabs-panel panel">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="spec" role="tab">Drawing specification</button>
+          <button class="tab" data-tab="gcode" role="tab">Validated G-code</button>
+          <button class="tab" data-tab="simulation" role="tab">Simulation trace</button>
+        </div>
+        <pre id="spec-view" class="code-view tab-content active"></pre>
+        <pre id="gcode-view" class="code-view tab-content"></pre>
+        <pre id="simulation-view" class="code-view tab-content"></pre>
+      </div>
+
+      <div class="execution-grid">
+        <article class="panel approval-panel">
+          <div class="panel-heading"><div><span class="step">04</span><h2>Human approval</h2></div></div>
+          <label class="check-row"><input id="review-check" type="checkbox"> I reviewed the SVG, limits, warnings, and generated G-code.</label>
+          <button id="approve-button" class="primary" disabled>Approve this exact plan</button>
+          <button id="execute-button" class="execute" disabled>Run simulated execution</button>
+          <button id="physical-button" class="danger" disabled title="Requires server configuration and explicit enablement">Physical execution locked</button>
+          <div class="control-row">
+            <button id="pause-button" class="ghost" disabled>Pause</button>
+            <button id="resume-button" class="ghost" disabled>Resume</button>
+            <button id="cancel-button" class="ghost danger-text" disabled>Cancel</button>
+          </div>
+          <p id="execution-status" class="notice">No job created.</p>
+        </article>
+
+        <article class="panel vision-panel">
+          <div class="panel-heading">
+            <div><span class="step">05</span><h2>Local vision comparison</h2></div>
+            <span class="micro">estimates, not metrology</span>
+          </div>
+          <div class="camera-grid">
+            <figure><img id="camera-frame" alt="Synthetic or live camera frame"><figcaption>Camera / synthetic playback</figcaption></figure>
+            <figure><img id="overlay-frame" alt="Planned versus observed overlay"><figcaption><span class="legend planned"></span> planned <span class="legend observed"></span> observed</figcaption></figure>
+          </div>
+          <div class="vision-metrics">
+            <div><span>Progress</span><b id="vision-progress">—</b><progress id="progress-bar" max="1" value="0"></progress></div>
+            <div><span>Coverage</span><b id="coverage">—</b></div>
+            <div><span>Mean deviation</span><b id="deviation">—</b></div>
+            <div><span>Missing segments</span><b id="missing">—</b></div>
+            <div><span>Out of bounds</span><b id="out-bounds">—</b></div>
+            <div><span>Confidence</span><b id="confidence">—</b></div>
+          </div>
+        </article>
+      </div>
+
+      <article id="report-panel" class="panel report-panel hidden">
+        <div class="panel-heading">
+          <div><span class="step">06</span><h2>Final execution report</h2></div>
+          <div><a id="report-json" class="ghost link-button">Export JSON</a><a id="report-md" class="ghost link-button">Export Markdown</a></div>
+        </div>
+        <div id="report-summary" class="report-summary"></div>
+      </article>
+    </section>
+  </main>
+
+  <footer>EMBODIED PLOTTER AGENT · deterministic safety owns execution · KlipperScreen remains on ATOL</footer>
+  <div id="toast" class="toast hidden" role="alert"></div>
+</body>
+</html>
+
