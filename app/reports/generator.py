@@ -29,11 +29,13 @@ class ExecutionReport(BaseModel):
 class ReportGenerator:
     def generate(self, job: Any, mode: str, agent_interpretation: dict[str, Any]) -> ExecutionReport:
         metrics = job.vision.metrics if job.vision else None
+        metric_actions_reliable = bool(metrics and metrics.camera_confidence >= 0.9)
         comparison = {
             "planned_path_coverage_estimate": metrics.planned_path_coverage if metrics else None,
-            "mean_path_deviation_mm_estimate": metrics.mean_path_deviation_mm if metrics else None,
+            "mean_path_deviation_mm_estimate": metrics.mean_path_deviation_mm if metric_actions_reliable else None,
             "possible_missing_segments_estimate": metrics.possible_missing_segments if metrics else None,
-            "out_of_bounds_estimate": metrics.out_of_bounds_detected if metrics else None,
+            "out_of_bounds_estimate": metrics.out_of_bounds_detected if metric_actions_reliable else None,
+            "metric_actions_reliable": metric_actions_reliable,
         }
         return ExecutionReport(
             job_id=job.id,
@@ -67,7 +69,7 @@ class ReportGenerator:
             },
             started_at=job.started_at,
             completed_at=datetime.now(timezone.utc).isoformat(),
-            limitations=[
+            limitations=(["Fallback canvas detection was used; deviation and out-of-bounds estimates are not reliable without fiducials."] if metrics and not metric_actions_reliable else []) + [
                 "Vision values are estimates and are not metrology-grade.",
                 "Synthetic demo observations do not validate physical mechanics, pen pressure, homing, or camera calibration.",
                 "Cached planning is clearly labeled and is not a live GPT-5.6 request.",

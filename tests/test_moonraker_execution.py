@@ -76,6 +76,21 @@ async def test_simulated_execution_requires_approval_and_produces_report(service
     assert (service.store.run_dir(job.id) / "report.md").is_file()
 
 
+def test_requested_job_is_restored_with_gcode_integrity(config: dict, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    store = RunStore(tmp_path)
+    first = PlotterService(config=config, store=store)
+    created = first.create_job(MECHANICAL_FLOWER_PROMPT, force_cached=True)
+    monkeypatch.setenv("PLOTTER_RESTORE_JOB_IDS", created.id)
+
+    restored_service = PlotterService(config=config, store=store)
+    restored = restored_service.get_job(created.id)
+
+    assert restored.status == "awaiting_approval"
+    assert restored.gcode is not None
+    assert created.gcode is not None
+    assert restored.gcode.sha256 == created.gcode.sha256
+
+
 @pytest.mark.asyncio
 async def test_physical_execution_is_locked_by_default(service) -> None:
     job = service.create_job(MECHANICAL_FLOWER_PROMPT, force_cached=True)
@@ -160,3 +175,5 @@ def test_supervisor_fails_closed_on_camera_or_moonraker_loss(config: dict) -> No
     assert supervisor.evaluate(healthy, False, True).action == "pause"
     unsafe = healthy.model_copy(update={"out_of_bounds_detected": True})
     assert supervisor.evaluate(unsafe, True, True).action == "cancel"
+    fallback_unsafe = unsafe.model_copy(update={"camera_confidence": 0.72, "mean_path_deviation_mm": 50.0})
+    assert supervisor.evaluate(fallback_unsafe, True, True).action == "continue"

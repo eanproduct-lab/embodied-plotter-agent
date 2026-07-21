@@ -48,9 +48,10 @@ class ExecutionSupervisor:
                 return SupervisorDecision(action="pause", reasons=["camera/canvas observation lost"])
             if metrics.camera_confidence < float(self.policy["min_camera_confidence"]):
                 return SupervisorDecision(action="pause", reasons=["camera confidence fell below threshold"])
-        if metrics is not None and metrics.out_of_bounds_detected and bool(self.policy["cancel_on_out_of_bounds"]):
+        metric_action_confidence = float(self.policy.get("min_metric_action_confidence", 0.9))
+        metric_actions_allowed = metrics is not None and metrics.camera_confidence >= metric_action_confidence
+        if metric_actions_allowed and metrics.out_of_bounds_detected and bool(self.policy["cancel_on_out_of_bounds"]):
             return SupervisorDecision(action="cancel", reasons=["deterministic vision detected out-of-bounds ink"])
-        if metrics is not None and metrics.mean_path_deviation_mm > float(self.policy["max_mean_deviation_mm"]):
+        if metric_actions_allowed and metrics.mean_path_deviation_mm > float(self.policy["max_mean_deviation_mm"]):
             return SupervisorDecision(action="pause", reasons=["estimated mean path deviation exceeded threshold"])
         return SupervisorDecision(action="continue", reasons=[])
-

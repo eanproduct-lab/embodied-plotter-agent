@@ -70,3 +70,17 @@ def test_missing_lines_deviation_and_out_of_bounds_are_estimated(config: dict, f
     assert result.metrics.mean_path_deviation_mm > 0
     assert result.metrics.out_of_bounds_detected
     assert isinstance(result.overlay_bgr, np.ndarray)
+
+
+def test_calibrated_canvas_survives_temporary_contour_occlusion(config: dict) -> None:
+    camera_config = config["camera"]
+    camera_config["calibrated_frame_size_px"] = [800, 600]
+    camera_config["calibrated_canvas_corners_px"] = [[10, 10], [790, 10], [790, 590], [10, 590]]
+    camera_config["calibrated_canvas_confidence"] = 0.72
+    frame = np.full((600, 800, 3), 127, dtype=np.uint8)
+
+    corners, confidence = VisionPipeline(camera_config).detect_canvas(frame)
+
+    assert corners is not None
+    assert corners.tolist() == [[10.0, 10.0], [790.0, 10.0], [790.0, 590.0], [10.0, 590.0]]
+    assert confidence == 0.72

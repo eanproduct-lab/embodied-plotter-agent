@@ -107,11 +107,11 @@ class VisionPipeline:
         detector = cv2.aruco.ArucoDetector(dictionary, parameters)
         corners, ids, _ = detector.detectMarkers(gray)
         if ids is None:
-            return self._fallback_canvas(gray)
+            return self._fallback_or_calibrated_canvas(gray)
         by_id = {int(marker_id): marker[0] for marker_id, marker in zip(ids.flatten(), corners)}
         required = [int(v) for v in self.config.get("corner_marker_ids", [0, 1, 2, 3])]
         if not all(marker_id in by_id for marker_id in required):
-            return self._fallback_canvas(gray)
+            return self._fallback_or_calibrated_canvas(gray)
         points = np.float32(
             [
                 by_id[required[0]][2],
@@ -121,6 +121,20 @@ class VisionPipeline:
             ]
         )
         return points, 0.98
+
+    def _fallback_or_calibrated_canvas(self, gray: np.ndarray) -> tuple[np.ndarray | None, float]:
+        detected = self._fallback_canvas(gray)
+        if detected[0] is not None:
+            return detected
+        configured_size = self.config.get("calibrated_frame_size_px")
+        configured_corners = self.config.get("calibrated_canvas_corners_px")
+        if configured_size and configured_corners:
+            width, height = (int(value) for value in configured_size)
+            if gray.shape == (height, width):
+                corners = np.asarray(configured_corners, dtype=np.float32)
+                if corners.shape == (4, 2):
+                    return corners, float(self.config.get("calibrated_canvas_confidence", 0.72))
+        return None, 0.0
 
     def _fallback_canvas(self, gray: np.ndarray) -> tuple[np.ndarray | None, float]:
         paper = self._detect_bright_paper(gray)

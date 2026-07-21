@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+import numpy as np
+
 from app.agent import DrawingPlanner, PlanResult
 from app.agent.cached import SAMPLE_PROMPTS
 from app.config import load_all_config
+from app.drawing_schema.models import DrawingSpec
 from app.execution import ExecutionSupervisor, SupervisorDecision
 from app.gcode import GCodeGenerator, GCodeProgram, GCodeValidationReport, validate_gcode
 from app.geometry import GeometryEngine, GeometryResult
@@ -18,7 +22,7 @@ from app.path_planner import OptimizedPaths, optimize_paths
 from app.reports import ExecutionReport, ReportGenerator, RunStore
 from app.safety import SafetyValidator, ValidationReport
 from app.simulator import SimulationResult, build_simulation, render_svg
-from app.vision import FrameSource, HTTPSnapshotSource, OpenCVFrameSource, SyntheticCamera, VisionPipeline, VisionResult
+from app.vision import FrameSource, HTTPSnapshotSource, OpenCVFrameSource, SyntheticCamera, VisionMetrics, VisionPipeline, VisionResult
 from app.vision.pipeline import encode_jpeg
 
 
@@ -43,6 +47,7 @@ class JobRecord:
     report: ExecutionReport | None = None
     camera_jpeg: bytes | None = None
     overlay_jpeg: bytes | None = None
+    physical_background: Any | None = field(default=None, repr=False)
     mode: str = "simulation"
 
     def public(self, include_gcode: bool = True) -> dict[str, Any]:
@@ -93,6 +98,93 @@ class PlotterService:
             self.moonraker = MoonrakerClient.from_config(self.config["moonraker"])
             self.simulation_moonraker = SimulatedMoonraker()
         self.monitor_tasks: set[asyncio.Task[Any]] = set()
+        self._restore_requested_jobs()
+
+    def _restore_requested_jobs(self) -> None:
+        requested = os.getenv("PLOTTER_RESTORE_JOB_IDS", "")
+        for job_id in (value.strip() for value in requested.split(",")):
+            if job_id:
+                self.restore_job(job_id)
+
+    def restore_job(self, job_id: str) -> JobRecord:
+        run_dir = self.store.run_dir(job_id)
+        state_path = run_dir / "job.json"
+        spec_path = run_dir / "drawing_spec.json"
+        if not state_path.is_file() or not spec_path.is_file():
+            raise FileNotFoundError(f"persisted job {job_id} is incomplete")
+
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        if state.get("id") != job_id:
+            raise RuntimeError(f"persisted job id mismatch for {job_id}")
+        spec = DrawingSpec.model_validate_json(spec_path.read_text(encoding="utf-8"))
+        plan = PlanResult.model_validate({**state["planner"], "spec": spec})
+        geometry = self.geometry_engine.generate(spec)
+        plotter = self.config["plotter"]
+        optimized = optimize_paths(
+            geometry.paths,
+            start_xy=tuple(plotter["park"]["start_xy_mm"]),
+            tolerance_mm=float(plotter["motion"]["simplification_tolerance_mm"]),
+            allow_reversal=True,
+        )
+        validation = self.safety.validate(spec, geometry, optimized)
+        gcode = self.gcode_generator.generate(spec, optimized, job_id) if validation.valid else None
+        gcode_validation = validate_gcode(gcode.content, plotter, self.config["safety"]) if gcode else None
+        if not gcode or not gcode_validation or not gcode_validation.valid:
+            raise RuntimeError(f"persisted job {job_id} no longer passes deterministic validation")
+        saved_gcode = run_dir / gcode.filename
+        expected_sha = str((state.get("gcode") or {}).get("sha256", ""))
+        if not saved_gcode.is_file() or saved_gcode.read_text(encoding="utf-8") != gcode.content or gcode.sha256 != expected_sha:
+            raise RuntimeError(f"persisted G-code integrity check failed for {job_id}")
+
+        saved_status = str(state.get("status", "blocked"))
+        retry_approved = {
+            value.strip() for value in os.getenv("PLOTTER_RETRY_APPROVED_JOB_IDS", "").split(",") if value.strip()
+        }
+        terminal_statuses = {"completed", "cancelled", "error", "blocked"}
+        if saved_status == "paused" or saved_status in terminal_statuses:
+            status = saved_status
+        elif job_id in retry_approved:
+            status = "approved"
+        else:
+            status = saved_status if saved_status in {"awaiting_approval", "approved"} else "blocked"
+        vision = None
+        vision_path = run_dir / "vision.json"
+        if vision_path.is_file():
+            metrics = VisionMetrics.model_validate_json(vision_path.read_text(encoding="utf-8"))
+            blank = np.zeros((1, 1), dtype=np.uint8)
+            blank_bgr = np.zeros((1, 1, 3), dtype=np.uint8)
+            vision = VisionResult(metrics, blank_bgr, blank_bgr.copy(), blank, blank.copy())
+        report = None
+        report_path = run_dir / "report.json"
+        if report_path.is_file():
+            report = ExecutionReport.model_validate_json(report_path.read_text(encoding="utf-8"))
+        camera_path = run_dir / "camera.jpg"
+        overlay_path = run_dir / "overlay.jpg"
+        job = JobRecord(
+            id=job_id,
+            prompt=str(state.get("prompt", "")).strip(),
+            created_at=str(state.get("created_at", "")),
+            plan=plan,
+            geometry=geometry,
+            optimized=optimized,
+            validation=validation,
+            gcode=gcode,
+            gcode_validation=gcode_validation,
+            simulation=build_simulation(spec, optimized, plotter),
+            svg=render_svg(spec, optimized),
+            status=status,
+            vision=vision,
+            mode=str(state.get("mode", "simulation")),
+            decisions=[SupervisorDecision.model_validate(value) for value in state.get("decisions", [])],
+            report=report,
+            camera_jpeg=camera_path.read_bytes() if camera_path.is_file() else None,
+            overlay_jpeg=overlay_path.read_bytes() if overlay_path.is_file() else None,
+        )
+        self.jobs[job_id] = job
+        if status == "completed" and vision is not None:
+            self._finalize(job)
+            self._persist_state(job)
+        return job
 
     @property
     def sample_prompts(self) -> list[str]:
@@ -229,6 +321,7 @@ class PlotterService:
                 background = await asyncio.to_thread(source.read)
                 current = await asyncio.to_thread(source.read)
                 vision = self.vision_pipeline.analyze(background, current, job.plan.spec, job.optimized)
+                job.physical_background = background.copy()
             finally:
                 source.close()
             job.vision = vision
@@ -287,6 +380,12 @@ class PlotterService:
         job = self.get_job(job_id)
         if job.status != "paused":
             raise ValueError(f"job cannot be resumed from status {job.status}")
+        if job.mode == "physical":
+            source = self._open_live_source()
+            try:
+                job.physical_background = await asyncio.to_thread(source.read)
+            finally:
+                source.close()
         await self._execution_client(job).resume()
         job.status = "running"
         if job.mode == "physical":
@@ -344,7 +443,9 @@ class PlotterService:
 
     async def _monitor_physical(self, job: JobRecord) -> None:
         source = self._open_live_source()
-        background = await asyncio.to_thread(source.read)
+        background = job.physical_background
+        if background is None:
+            background = await asyncio.to_thread(source.read)
         interval = 1.0 / max(0.2, float(self.config["camera"].get("analysis_fps", 5)))
         try:
             while job.status == "running":
@@ -367,12 +468,14 @@ class PlotterService:
                 )
                 job.decisions.append(decision)
                 if decision.action == "pause":
-                    await self.moonraker.pause()
                     job.status = "paused"
+                    self._persist_state(job)
+                    await self.moonraker.pause()
                     break
                 if decision.action == "cancel":
-                    await self.moonraker.cancel()
                     job.status = "cancelled"
+                    self._persist_state(job)
+                    await self.moonraker.cancel()
                     break
                 state = progress.get("status", {}).get("print_stats", {}).get("state")
                 if state in {"complete", "error", "cancelled"}:
@@ -404,6 +507,15 @@ class PlotterService:
             "estimated_duration_s": job.validation.estimated_duration_s,
         }
         observations = job.vision.metrics.model_dump(mode="json") if job.vision else None
+        if observations and observations["camera_confidence"] < float(
+            self.config["safety"].get("min_metric_action_confidence", 0.9)
+        ):
+            observations = {
+                **observations,
+                "out_of_bounds_detected": False,
+                "mean_path_deviation_mm": 0.0,
+                "metric_reliability": "fallback canvas confidence; inspect the physical result",
+            }
         try:
             interpretation = self.planner.interpret_observations(planned, observations, force_cached=job.plan.cached)
         except Exception as exc:
