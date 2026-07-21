@@ -76,7 +76,7 @@ The suite covers every primitive, strict schema parsing, deterministic paths, ca
 
 ## Physical status
 
-Current commissioning has the SKR Pico connected to the Orange Pi, real Klipper/Moonraker ready, two 1280×720 MJPEG camera views, tailnet-only HTTPS access, and remote KlipperScreen on ATOL. Physical execution remains disabled and no motion is claimed until homing, the exact 180×180 mm machine/camera mapping, and supervised pen-up corner checks pass. See [SYSTEM_INVENTORY.md](SYSTEM_INVENTORY.md), [ORANGEPI_SETUP.md](ORANGEPI_SETUP.md), and [ATOL_MIGRATION.md](ATOL_MIGRATION.md).
+Current commissioning has the SKR Pico connected to the Orange Pi, real Klipper/Moonraker ready, two 1280 × 720 MJPEG camera views, tailnet-only HTTPS access, and remote KlipperScreen on ATOL. Homing and a supervised pen-up center-and-corner traversal passed on July 21, 2026. The calibrated logical-canvas transform swaps and inverts the machine axes; generated G-code is revalidated after transformation. Physical execution is enabled only on the commissioned private host and still requires job-specific approval. A complete pen-down artwork and physical fault scenarios are not claimed until recorded and verified. See [SYSTEM_INVENTORY.md](SYSTEM_INVENTORY.md), [ORANGEPI_SETUP.md](ORANGEPI_SETUP.md), and [ATOL_MIGRATION.md](ATOL_MIGRATION.md).
 
 ## Documentation map
 

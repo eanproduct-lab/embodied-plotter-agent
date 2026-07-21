@@ -1,0 +1,37 @@
+# Submission Requirements Audit
+
+Verified against the OpenAI Build Week official rules and FAQ on July 21, 2026.
+
+Authoritative sources:
+
+- https://openai.devpost.com/rules
+- https://openai.devpost.com/details/faqs
+- https://openai.com/build-week/
+
+## Required
+
+- [x] Working project using Codex and GPT-5.6.
+- [x] One selected track: Apps for Your Life.
+- [x] English project description explaining features and functionality.
+- [x] English voiceover script explaining the product, Codex workflow, and GPT-5.6 integration.
+- [x] README with setup, sample prompts, testing path, Codex decisions, GPT-5.6 integration, and provenance.
+- [x] Hardware-free one-command judge path.
+- [x] Pre-existing hardware/software separated from new Build Week work.
+- [x] MIT license and third-party dependencies disclosed.
+- [x] No committed secrets found by repository scan.
+- [ ] Final video is 3:00 or less.
+- [ ] Final video visibly demonstrates the working product.
+- [ ] Final video has English audio covering the project, Codex, and GPT-5.6.
+- [ ] Final video contains no unlicensed music, third-party marks, or private information.
+- [ ] Video uploaded as Public on YouTube and checked signed out.
+- [ ] Repository URL inserted and accessible to judges.
+- [ ] If repository remains private, access granted to testing@devpost.com and build-week-event@openai.com.
+- [ ] Primary Codex Session ID copied from `/status` and inserted.
+- [ ] Final Devpost draft reviewed and submitted before July 21, 2026 at 5:00 PM PDT.
+
+## Judging alignment
+
+- Technological Implementation: strict model boundary, deterministic validation, Klipper/Moonraker integration, OpenCV, real hardware, automated tests, rollback-first deployment.
+- Design: single recording dashboard, dual live cameras, SVG preview, explicit execution state, report export, hardware-free judge demo.
+- Potential Impact: safer natural-language physical creation for artists, educators, and makers using low-cost existing hardware.
+- Quality of the Idea: an embodied agent where creative reasoning is intentionally separated from deterministic physical authority.

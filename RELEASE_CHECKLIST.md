@@ -35,13 +35,14 @@
 - [x] SKR Pico visible and owned by Orange Pi.
 - [x] Orange Pi Klipper `ready` with the real MCU.
 - [x] Two usable camera streams exposed through the Orange Pi application.
-- [ ] Real ArUco/canvas calibration and accuracy characterization.
-- [ ] Homing and bounds verified under supervision.
+- [x] Canvas-to-machine transform calibrated by supervised pen-up center/corner traversal.
+- [ ] Real ArUco accuracy characterization.
+- [x] Homing and transformed drawing bounds verified under supervision.
 - [ ] M3/M4/M5 and draw-profile behavior verified with the actual pen.
 - [ ] Pause, cancel, emergency stop, camera-loss, and network-loss tested physically.
 - [x] ATOL remote KlipperScreen tested on its touchscreen.
 - [ ] ATOL migration/restore apply tested.
 - [ ] Orange Pi deployment/rollback/firewall apply tested.
-- [ ] Any physical drawing executed.
+- [ ] Complete physical artwork executed and visually verified.
 
 These unchecked items are not release claims and must remain unchecked until tested on the actual system.
